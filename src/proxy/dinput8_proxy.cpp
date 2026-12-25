@@ -529,3 +529,5 @@ extern "C" HRESULT WINAPI DirectInput8Create(
     Trace("DirectInput8Create forwarded without wrapping this interface");
     return result;
 }
+
+// CI build marker: verify this source against the Windows SDK DirectInput interfaces.
