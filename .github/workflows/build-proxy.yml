@@ -1,0 +1,50 @@
+name: Build TH075 DirectInput proxy
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/proxy/**"
+      - "CMakeLists.txt"
+      - ".github/workflows/build-proxy.yml"
+  pull_request:
+    paths:
+      - "src/proxy/**"
+      - "CMakeLists.txt"
+      - ".github/workflows/build-proxy.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-x86:
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Configure x86 build
+        run: cmake -S . -B build -A Win32
+
+      - name: Compile Release DLL
+        run: cmake --build build --config Release --parallel
+
+      - name: Verify output exists
+        shell: pwsh
+        run: |
+          $dll = "build/Release/dinput8.dll"
+          if (!(Test-Path $dll)) {
+            throw "Expected x86 proxy was not produced: $dll"
+          }
+          $hash = (Get-FileHash -Algorithm SHA256 $dll).Hash
+          Write-Host "Built $dll"
+          Write-Host "SHA256: $hash"
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: th075-dinput8-proxy-x86
+          path: build/Release/dinput8.dll
+          if-no-files-found: error
+          retention-days: 30

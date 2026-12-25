@@ -2,9 +2,9 @@
 
 ## Current phase
 
-**Phase 0: target identification and integration-source collection.**
+**Phase 1: clean-room DirectInput proxy recreation — initial source committed, build verification pending.**
 
-No controller compatibility code has been implemented, compiled, or tested. This repository records target identity, observed runtime behavior, source references, design constraints, and missing inputs.
+The project now has a first-pass x86 proxy implementation and a Windows CI build workflow. It is not yet a tested replacement for the user's installed DLL.
 
 ## Verified
 
@@ -16,22 +16,33 @@ No controller compatibility code has been implemented, compiled, or tested. This
 - [x] Existing game-folder `d3d8.dll` rescaler is loaded.
 - [x] English patch module `th075e.dll` is loaded.
 - [x] Reconstructed TH075 source shows DirectInput 8 joystick enumeration, acquisition, polling, and `DIJOYSTATE` reads.
+- [x] Uploaded proxy binary is x86 and exports `DirectInput8Create` at ordinal 1.
+
+## Implemented in source (not yet runtime-verified)
+
+- [x] Dynamic loading of the system `dinput8.dll` without linking to the local proxy.
+- [x] ANSI DirectInput 8 interface wrapper.
+- [x] ANSI DirectInput Device 8 wrapper with method forwarding.
+- [x] Conditional `DISCL_NOWINKEY` removal based on `[Input] AllowWindowsKey`.
+- [x] Export definition for `DirectInput8Create` ordinal 1.
+- [x] Windows x86 GitHub Actions build workflow.
 
 ## Inferred / not yet proven
 
-- [ ] Config record `device == -1` may indicate an unassigned controller, but exact semantics have not been established.
+- [ ] Config record `device == -1` may indicate an unassigned controller; exact semantics have not been established.
 - [ ] Native DirectInput may already enumerate the DualSense; no in-process enumeration trace has been captured.
-- [ ] Existing proxy may be extendable without a separate virtual-device backend; this depends on native enumeration and state results.
+- [ ] The existing proxy's behavior beyond the confirmed forwarding and Win-key flag adjustment has not been fully reconstructed.
 - [ ] A HID-backed virtual DirectInput device may be needed if native enumeration is inadequate.
 
 ## Blockers
 
-- [ ] Obtain existing TH075 `DINPUT8.dll` source project and build files, or explicitly confirm that they are unavailable.
-- [ ] Record proxy exports, dependencies, architecture, and build settings.
-- [ ] Add controlled diagnostics to the current proxy.
+- [ ] Confirm the first source build succeeds on Windows.
+- [ ] Compare exported symbols and dependency behavior to the uploaded original DLL.
+- [ ] Runtime-test TH075, the rescaler, keyboard, and `AllowWindowsKey`.
+- [ ] Add diagnostics for enumeration and device-state HRESULTs.
 - [ ] Confirm the game's device selector semantics.
-- [ ] Rebuild the existing proxy unchanged before integration work begins.
+- [ ] Add DualSense state adaptation only if native DirectInput is unusable.
 
 ## Next action
 
-Upload the source/build project for the installed TH075 `DINPUT8.dll` to this repository, following [UPLOAD_CHECKLIST.md](UPLOAD_CHECKLIST.md). If source is unavailable, provide sanitized export/import metadata and say that source is unavailable.
+Inspect the Windows Actions build result. If it succeeds, download the artifact to a separate test folder and compare it against the original installation without overwriting the original DLL. See [RECREATION_NOTES.md](RECREATION_NOTES.md).
