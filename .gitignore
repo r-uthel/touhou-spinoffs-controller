@@ -1,0 +1,54 @@
+# Visual Studio / MSBuild
+.vs/
+.vscode/
+*.user
+*.suo
+*.sln.docstates
+Debug/
+Release/
+Win32/
+x64/
+[Bb]in/
+[Oo]bj/
+*.pdb
+*.ilk
+*.pch
+*.idb
+*.ipch
+*.tlog/
+*.lastbuildstate
+*.VC.db
+*.VC.VC.opendb
+
+# CMake
+build/
+cmake-build-*/
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+Makefile
+compile_commands.json
+
+# Generated binaries and game data: never commit installation files
+*.exe
+*.dll
+*.asi
+*.dat
+*.pak
+*.arc
+*.map
+*.log
+
+# Local evidence and potentially identifying machine data
+local-evidence/
+private/
+*.local.txt
+device-instances.*
+controller-serials.*
+
+# OS / editor
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.tmp
