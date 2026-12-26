@@ -2,7 +2,7 @@
 
 ## Current phase
 
-**Phase 1: clean-room DirectInput proxy recreation — initial source committed, build verification pending.**
+**Phase 1: clean-room DirectInput proxy recreation — v0.1.0-preview published.**
 
 The project now has a first-pass x86 proxy implementation and a Windows CI build workflow. It is not yet a tested replacement for the user's installed DLL.
 
@@ -36,13 +36,22 @@ The project now has a first-pass x86 proxy implementation and a Windows CI build
 
 ## Blockers
 
-- [ ] Confirm the first source build succeeds on Windows.
-- [ ] Compare exported symbols and dependency behavior to the uploaded original DLL.
+- [x] Confirm the x86 source build succeeds on Windows.
+- [x] Verify x86 PE architecture, `DirectInput8Create` ordinal 1, and absence of a separately installed VC runtime DLL.
 - [ ] Runtime-test TH075, the rescaler, keyboard, and `AllowWindowsKey`.
 - [ ] Add diagnostics for enumeration and device-state HRESULTs.
 - [ ] Confirm the game's device selector semantics.
 - [ ] Add DualSense state adaptation only if native DirectInput is unusable.
 
+## Published preview
+
+- Release: https://github.com/r-uthel/touhou-spinoffs-controller/releases/tag/v0.1.0-preview
+- Build workflow run: https://github.com/r-uthel/touhou-spinoffs-controller/actions/runs/51931554976
+- DLL SHA-256: `923C8B654B4BB8F8B09DA1484EE5F542C0A5B913BA3A5B0A6754AF9636EE5B8D`
+- Verified as PE32/x86, exporting `DirectInput8Create` at ordinal 1, importing `KERNEL32.dll` only.
+
+The preview is not yet a DualSense compatibility patch and has not been tested inside the user's game installation. Test only in a separate game-folder copy and retain the original proxy for rollback.
+
 ## Next action
 
-Inspect the Windows Actions build result. If it succeeds, download the artifact to a separate test folder and compare it against the original installation without overwriting the original DLL. See [RECREATION_NOTES.md](RECREATION_NOTES.md).
+Add runtime diagnostics for native DirectInput enumeration and state retrieval, then implement DualSense HID adaptation only if the native device is unusable. See [RECREATION_NOTES.md](RECREATION_NOTES.md).
