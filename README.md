@@ -4,7 +4,7 @@ An in-process, game-folder controller compatibility project for Touhou fighting-
 
 The immediate target is an English-patched v1.11 installation and a Sony DualSense controller. The intended result is a drop-in modification loaded with the game, allowing the game itself to read controller input through its existing DirectInput path. No external mapper, keyboard emulation, Steam Input dependency, or separate launcher is intended.
 
-> **Latest preview: [v0.2.2 configuration-path fix](https://github.com/r-uthel/touhou-spinoffs-controller/releases/tag/v0.2.2-config-path-fix) (CI verified).** This build resolves `th075_rescaler.ini` beside the loaded `dinput8.dll` instead of using the process working directory, and logs the exact path, file presence, raw configuration text and effective values. The DualSense HID layer remains opt-in with `EnableDualSenseHID=1`. Runtime testing in TH075 is still required.
+> **Latest preview: v0.2.3 DirectInput contract diagnostics (CI verified).** Includes the v0.2.2 configuration resolver and focused logging for TH075's first post-`CreateDevice` operations, plus the faulting module/RVA for unhandled exceptions. It is not yet a confirmed crash fix; use the release to collect the exact failing call.
 
 ## Goals
 

@@ -99,7 +99,7 @@ This build is a diagnostic follow-up to the reported startup crash after v0.2.0-
 Release publication is being prepared after the CI-verified configuration-path fix.
 
 
-## v0.2.3 DirectInput contract diagnostics — in progress
+## v0.2.3 DirectInput contract diagnostics — CI verified
 
 The latest user log establishes:
 - Configuration resolution now succeeds and both input settings are effectively `1`.
