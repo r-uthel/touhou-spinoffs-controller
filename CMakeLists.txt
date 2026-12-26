@@ -31,3 +31,10 @@ set_target_properties(dinput8 PROPERTIES
     PREFIX ""
     WINDOWS_EXPORT_ALL_SYMBOLS OFF
 )
+
+# Avoid requiring the Visual C++ runtime DLL to be installed separately.
+# The game process is 32-bit; use the static MSVC runtime for this proxy.
+if(MSVC)
+    set_property(TARGET dinput8 PROPERTY
+        MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+endif()
