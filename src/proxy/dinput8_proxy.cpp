@@ -5,6 +5,8 @@
 #include <windows.h>
 #include <dinput.h>
 #include <new>
+#include <cwchar>
+#include <cstring>
 
 #include "../directinput/dualsense_device.h"
 #include "../diagnostics/logging.h"
@@ -114,6 +116,9 @@ namespace
 
         if (attributes == INVALID_FILE_ATTRIBUTES)
             th075::diag::Write("Configuration warning: rescaler INI was not found at the resolved path");
+
+        if (g_iniPath[0] == L'\0')
+            th075::diag::Write("Configuration warning: proxy DLL path was unavailable; configuration lookup fell back to the process working directory");
 
         return TRUE;
     }
