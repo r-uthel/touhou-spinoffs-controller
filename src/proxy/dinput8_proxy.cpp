@@ -7,6 +7,7 @@
 #include <new>
 #include <cwchar>
 #include <cstring>
+#include <cctype>
 
 #include "../directinput/dualsense_device.h"
 #include "../diagnostics/logging.h"
@@ -447,7 +448,38 @@ namespace
         LPVOID userContext = nullptr;
         DWORD devicesSeen = 0;
         bool stopped = false;
+        bool syntheticAvailable = false;
+        bool syntheticSubstituted = false;
     };
+
+    bool ContainsDualSenseName(const char* value) noexcept
+    {
+        if (!value)
+            return false;
+
+        constexpr char needle[] = "dualsense";
+        constexpr size_t needleLength = sizeof(needle) - 1;
+        for (const char* start = value; *start; ++start)
+        {
+            size_t offset = 0;
+            while (offset < needleLength && start[offset] &&
+                   std::tolower(static_cast<unsigned char>(start[offset])) ==
+                       needle[offset])
+            {
+                ++offset;
+            }
+            if (offset == needleLength)
+                return true;
+        }
+        return false;
+    }
+
+    bool IsNativeDualSense(const DIDEVICEINSTANCEA* instance) noexcept
+    {
+        return instance &&
+            (ContainsDualSenseName(instance->tszInstanceName) ||
+             ContainsDualSenseName(instance->tszProductName));
+    }
 
     BOOL CALLBACK ForwardDeviceEnumeration(
         LPCDIDEVICEINSTANCEA instance, LPVOID context) noexcept
@@ -463,7 +495,19 @@ namespace
             instance->tszInstanceName, instance->tszProductName,
             static_cast<unsigned long>(instance->dwDevType),
             static_cast<unsigned long>(instance->guidInstance.Data1));
-        const BOOL result = bridge->callback(instance, bridge->userContext);
+
+        const DIDEVICEINSTANCEA* exposedInstance = instance;
+        DIDEVICEINSTANCEA synthetic{};
+        if (bridge->syntheticAvailable && !bridge->syntheticSubstituted &&
+            IsNativeDualSense(instance))
+        {
+            th075::FillDualSenseInstance(&synthetic);
+            exposedInstance = &synthetic;
+            bridge->syntheticSubstituted = true;
+            Trace("EnumDevices: replacing native DualSense in place; game device index is preserved");
+        }
+
+        const BOOL result = bridge->callback(exposedInstance, bridge->userContext);
         if (result == DIENUM_STOP)
             bridge->stopped = true;
         return result;
@@ -578,7 +622,13 @@ namespace
                 static_cast<unsigned long>(deviceType),
                 static_cast<unsigned long>(flags));
 
-            EnumDevicesBridge bridge{callback, context, 0, false};
+            const bool gameControllerEnumeration =
+                deviceType == DI8DEVCLASS_GAMECTRL || deviceType == DI8DEVCLASS_ALL;
+            const bool syntheticAvailable = gameControllerEnumeration &&
+                DualSenseHidEnabled() && th075::IsDualSenseConnected();
+
+            EnumDevicesBridge bridge{callback, context, 0, false,
+                                     syntheticAvailable, false};
             const HRESULT result = real_->EnumDevices(
                 deviceType, ForwardDeviceEnumeration, &bridge, flags);
 
@@ -591,27 +641,27 @@ namespace
             if (FAILED(result) || bridge.stopped)
                 return result;
 
-            // The synthetic DualSense is exposed only for game-controller or
-            // all-device enumeration, and only while its HID collection exists.
-            if (deviceType != DI8DEVCLASS_GAMECTRL &&
-                deviceType != DI8DEVCLASS_ALL)
+            // Replace a native DualSense in its original enumeration slot when
+            // possible. This preserves TH075's saved numeric device index while
+            // routing that slot to our HID-backed implementation.
+            if (!bridge.syntheticAvailable)
             {
+                if (!gameControllerEnumeration)
+                    return result;
+                if (!DualSenseHidEnabled())
+                    Trace("EnumDevices: synthetic DualSense is disabled by EnableDualSenseHID=0");
+                else
+                    Trace("EnumDevices: no supported DualSense HID collection found");
                 return result;
             }
 
-            if (!DualSenseHidEnabled())
+            if (bridge.syntheticSubstituted)
             {
-                Trace("EnumDevices: synthetic DualSense is disabled by EnableDualSenseHID=0");
+                Trace("EnumDevices: native DualSense slot now uses synthetic HID device; no duplicate appended");
                 return result;
             }
 
-            if (!th075::IsDualSenseConnected())
-            {
-                Trace("EnumDevices: no supported DualSense HID collection found");
-                return result;
-            }
-
-            Trace("EnumDevices: exposing synthetic Sony DualSense device");
+            Trace("EnumDevices: no native DualSense slot found; appending synthetic Sony DualSense device");
             DIDEVICEINSTANCEA instance{};
             th075::FillDualSenseInstance(&instance);
             const BOOL callbackResult = callback(&instance, context);
