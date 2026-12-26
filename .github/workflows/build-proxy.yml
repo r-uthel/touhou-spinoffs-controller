@@ -61,20 +61,21 @@ jobs:
 
           This x86 clean-room proxy adds an in-process HID-backed DirectInput
           gamepad for Sony DualSense controllers (USB VID 054C / PID 0CE6).
-          It writes startup, DirectInput and HID diagnostics to
-          %USERPROFILE%\\Downloads\\TH075-DInput8.log (or the Windows
-          redirected Downloads known folder).
+          When Windows also exposes a native DualSense entry, this build
+          substitutes the HID-backed device in that same enumeration slot so
+          TH075's saved numeric device index remains valid. It appends a
+          synthetic entry only if there is no native DualSense slot.
 
-          The log records initialization stages, HID open/read failures,
-          acquisition and first successful state reads. Unhandled exceptions
-          are logged with their code and fault address. The synthetic HID
-          device is disabled by default for startup isolation. Set [Input]
-          EnableDualSenseHID=1 in th075_rescaler.ini to opt in to HID input.
+          It writes startup and event-only HID button-state diagnostics to
+          TH075-DInput8.log in the Windows Downloads known folder. The synthetic
+          HID device remains opt-in: set [Input] EnableDualSenseHID=1 in
+          th075_rescaler.ini.
 
-          The build is CI-verified but has NOT yet been tested inside the user's
-          TH075 installation. Device selection, live control mapping, focus
-          handling, reconnect behavior, and Bluetooth operation still need
-          runtime validation. Force feedback and buffered DirectInput events
+          IMPORTANT: TH075 defaults to keyboard input (device=-1). Use the
+          English config_e.exe utility to select the DualSense controller and
+          save the control bindings to config.ini before launching the game.
+          The log distinguishes HID button decoding from the state returned
+          through DirectInput. Force feedback and buffered DirectInput events
           are not implemented.
 
           Test only in a separate copy of the game folder. Back up the original
@@ -94,26 +95,38 @@ jobs:
             dist/th075-dualsense-hid-preview.zip
           if-no-files-found: error
           retention-days: 30
-      # Release marker build: v0.2.3-device-contract-preview
+      # Release marker build: v0.2.5-native-slot-fix
       - name: Publish preview GitHub Release
         if: "${{ startsWith(github.event.head_commit.message, 'release: publish v0.2.3-device-contract-preview') }}"
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v0.2.3-device-contract-preview
-          name: "Touhou Spinoffs Controller v0.2.3 DirectInput Contract Preview"
+          name: "Touhou Spinoffs Controller v0.2.5 Native Slot Fix"
           prerelease: true
           draft: false
           generate_release_notes: false
           body: |
-            ## Synthetic DirectInput contract diagnostics
+            ## Native DualSense slot routing and input visibility
 
-            This x86 preview adds focused logging for the game's immediate post-`CreateDevice` calls: `SetDataFormat`, `SetCooperativeLevel`, `GetCapabilities`, `EnumObjects`, and axis `SetProperty`. It also logs native device names and the exact object/vtable pointer returned for the synthetic device.
+          The previous runtime log isolated the startup crash to comparing
+          DirectInput's `DIPROP_RANGE` pseudo-GUID with `IsEqualGUID`.
+          That call dereferenced the encoded value `0x4`; it is now compared
+          by identifier address.
 
-            The unhandled-exception log now identifies the faulting module path and RVA, in addition to the exception code/address and x86 EIP/ESP/EBP. No per-frame polling or continuous axis telemetry is logged.
+          The previous build passed the native DualSense entry through and
+          appended a second synthetic entry. TH075 stores devices by their
+          enumeration index, so an existing configuration could still read
+          the native entry rather than the synthetic HID state. This build
+          replaces the native DualSense entry in-place when detected, keeping
+          the original slot/index, and avoids appending a duplicate.
 
-            The configuration resolver from v0.2.2 remains in place. The synthetic HID device remains opt-in through `[Input] EnableDualSenseHID=1`.
+          HID-decoded and DirectInput-returned button masks are logged only
+          when they change. No per-frame state telemetry is emitted.
 
-            The build is CI-verified but remains unverified in the target game until runtime-tested. Use a separate game-folder copy and preserve the known-good v0.2.1 diagnostics configuration.
+          TH075 defaults to keyboard input (`device=-1`). Select the DualSense
+          and save the mappings with the English `config_e.exe` utility.
+          The build is CI-verified; final game input behavior still requires
+          runtime testing. Use a separate game-folder copy.
           files: |
             dist/dinput8.dll
             dist/SHA256SUMS.txt
