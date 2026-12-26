@@ -9,6 +9,9 @@
 
 namespace th075
 {
+    // Read AllowWindowsKey from the INI beside the loaded proxy DLL.
+    bool AllowWindowsKeySetting() noexcept;
+
     // Stable identity for the process-local DualSense HID-backed DirectInput device.
     const GUID& DualSenseInstanceGuid() noexcept;
     const GUID& DualSenseProductGuid() noexcept;

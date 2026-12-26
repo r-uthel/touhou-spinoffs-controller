@@ -15,7 +15,11 @@ namespace
         HINSTANCE, DWORD, REFIID, LPVOID*, LPUNKNOWN);
 
     INIT_ONCE g_systemInitOnce = INIT_ONCE_STATIC_INIT;
+    INIT_ONCE g_iniPathInitOnce = INIT_ONCE_STATIC_INIT;
+    INIT_ONCE g_settingsLogOnce = INIT_ONCE_STATIC_INIT;
     HMODULE g_systemDInputModule = nullptr;
+    HMODULE g_proxyModule = nullptr;
+    wchar_t g_iniPath[MAX_PATH]{};
     DirectInput8CreateFn g_realDirectInput8Create = nullptr;
 
     // GUID values are declared locally so this proxy does not need dxguid.lib.
@@ -31,6 +35,94 @@ namespace
         {0x57D7C6BC, 0x2356, 0x11D3, {0x8E, 0x9D, 0x00, 0xC0, 0x4F, 0x68, 0x44, 0xAE}};
     const IID kIidDirectInputDevice8A =
         {0x54D41080, 0xDC15, 0x4833, {0xA4, 0x1B, 0x74, 0x8F, 0x73, 0xA3, 0x81, 0x79}};
+
+    BOOL CALLBACK ResolveIniPath(PINIT_ONCE, PVOID, PVOID*) noexcept
+    {
+        if (!g_proxyModule)
+            return TRUE;
+
+        const DWORD length = GetModuleFileNameW(
+            g_proxyModule, g_iniPath, static_cast<DWORD>(_countof(g_iniPath)));
+        if (length == 0 || length >= _countof(g_iniPath))
+        {
+            g_iniPath[0] = L'\0';
+            return TRUE;
+        }
+
+        wchar_t* separator = wcsrchr(g_iniPath, L'\\');
+        if (!separator)
+        {
+            g_iniPath[0] = L'\0';
+            return TRUE;
+        }
+
+        separator[1] = L'\0';
+        constexpr wchar_t iniName[] = L"th075_rescaler.ini";
+        const size_t directoryLength = wcslen(g_iniPath);
+        const size_t iniLength = _countof(iniName) - 1;
+        if (directoryLength + iniLength >= _countof(g_iniPath))
+        {
+            g_iniPath[0] = L'\0';
+            return TRUE;
+        }
+
+        memcpy(g_iniPath + directoryLength, iniName, sizeof(iniName));
+        return TRUE;
+    }
+
+    const wchar_t* RescalerIniPath() noexcept
+    {
+        InitOnceExecuteOnce(&g_iniPathInitOnce, ResolveIniPath, nullptr, nullptr);
+        if (g_iniPath[0] != L'\0')
+            return g_iniPath;
+
+        // Last-resort fallback, identified explicitly in the diagnostic log.
+        return L"th075_rescaler.ini";
+    }
+
+    int ReadInputSetting(const wchar_t* name, int defaultValue) noexcept
+    {
+        return GetPrivateProfileIntW(L"Input", name, defaultValue, RescalerIniPath());
+    }
+
+    BOOL CALLBACK LogResolvedInputSettings(PINIT_ONCE, PVOID, PVOID*) noexcept
+    {
+        const wchar_t* path = RescalerIniPath();
+        const DWORD attributes = GetFileAttributesW(path);
+        const DWORD fileError = attributes == INVALID_FILE_ATTRIBUTES
+            ? GetLastError() : ERROR_SUCCESS;
+
+        wchar_t allowRaw[64]{};
+        wchar_t dualSenseRaw[64]{};
+        GetPrivateProfileStringW(L"Input", L"AllowWindowsKey", L"<missing>",
+                                 allowRaw, _countof(allowRaw), path);
+        GetPrivateProfileStringW(L"Input", L"EnableDualSenseHID", L"<missing>",
+                                 dualSenseRaw, _countof(dualSenseRaw), path);
+
+        const int allowValue = ReadInputSetting(L"AllowWindowsKey", 0);
+        const int dualSenseValue = ReadInputSetting(L"EnableDualSenseHID", 0);
+
+        th075::diag::Writef(
+            "Configuration: INI path=%ls exists=%u attributes=0x%08lX pathError=%lu",
+            path,
+            attributes != INVALID_FILE_ATTRIBUTES ? 1u : 0u,
+            static_cast<unsigned long>(attributes),
+            static_cast<unsigned long>(fileError));
+        th075::diag::Writef(
+            "Configuration: [Input] AllowWindowsKey raw='%ls' effective=%d; EnableDualSenseHID raw='%ls' effective=%d",
+            allowRaw, allowValue, dualSenseRaw, dualSenseValue);
+
+        if (attributes == INVALID_FILE_ATTRIBUTES)
+            th075::diag::Write("Configuration warning: rescaler INI was not found at the resolved path");
+
+        return TRUE;
+    }
+
+    void LogResolvedInputSettings() noexcept
+    {
+        InitOnceExecuteOnce(&g_settingsLogOnce, LogResolvedInputSettings,
+                            nullptr, nullptr);
+    }
 
     bool IsKnownAnsiDeviceIid(REFIID iid) noexcept
     {
@@ -48,16 +140,12 @@ namespace
 
     bool AllowWindowsKey() noexcept
     {
-        return GetPrivateProfileIntA("Input", "AllowWindowsKey", 0,
-                                     "th075_rescaler.ini") != 0;
+        return th075::AllowWindowsKeySetting();
     }
 
     bool DualSenseHidEnabled() noexcept
     {
-        // Set EnableDualSenseHID=0 to bypass the synthetic device and run the
-        // original DirectInput path while collecting startup diagnostics.
-        return GetPrivateProfileIntA("Input", "EnableDualSenseHID", 0,
-                                     "th075_rescaler.ini") != 0;
+        return ReadInputSetting(L"EnableDualSenseHID", 0) != 0;
     }
 
     BOOL CALLBACK LoadSystemDirectInput(PINIT_ONCE, PVOID, PVOID*) noexcept
@@ -352,6 +440,7 @@ namespace
     {
         LPDIENUMDEVICESCALLBACKA callback = nullptr;
         LPVOID userContext = nullptr;
+        DWORD devicesSeen = 0;
         bool stopped = false;
     };
 
@@ -362,6 +451,7 @@ namespace
         if (!bridge || !bridge->callback)
             return DIENUM_STOP;
 
+        ++bridge->devicesSeen;
         const BOOL result = bridge->callback(instance, bridge->userContext);
         if (result == DIENUM_STOP)
             bridge->stopped = true;
@@ -470,9 +560,20 @@ namespace
             if (!callback)
                 return real_->EnumDevices(deviceType, callback, context, flags);
 
-            EnumDevicesBridge bridge{callback, context, false};
+            th075::diag::Writef(
+                "EnumDevices: requested type=0x%08lX flags=0x%08lX",
+                static_cast<unsigned long>(deviceType),
+                static_cast<unsigned long>(flags));
+
+            EnumDevicesBridge bridge{callback, context, 0, false};
             const HRESULT result = real_->EnumDevices(
                 deviceType, ForwardDeviceEnumeration, &bridge, flags);
+
+            th075::diag::Writef(
+                "EnumDevices: native HRESULT=0x%08lX callbacks=%lu stopped=%u",
+                static_cast<unsigned long>(result),
+                static_cast<unsigned long>(bridge.devicesSeen),
+                bridge.stopped ? 1u : 0u);
 
             if (FAILED(result) || bridge.stopped)
                 return result;
@@ -571,6 +672,14 @@ namespace
     };
 }
 
+namespace th075
+{
+    bool AllowWindowsKeySetting() noexcept
+    {
+        return ReadInputSetting(L"AllowWindowsKey", 0) != 0;
+    }
+}
+
 extern "C" HRESULT WINAPI DirectInput8Create(
     HINSTANCE instance,
     DWORD version,
@@ -579,6 +688,7 @@ extern "C" HRESULT WINAPI DirectInput8Create(
     LPUNKNOWN outer)
 {
     th075::diag::Initialize();
+    LogResolvedInputSettings();
     th075::diag::Writef("DirectInput8Create called; version=0x%08lX output=%p outer=%p",
                         static_cast<unsigned long>(version), output, outer);
 
@@ -638,3 +748,13 @@ extern "C" HRESULT WINAPI DirectInput8Create(
 }
 
 // CI build marker: verify this source against the Windows SDK DirectInput interfaces.
+
+extern "C" BOOL WINAPI DllMain(HINSTANCE module, DWORD reason, LPVOID)
+{
+    if (reason == DLL_PROCESS_ATTACH)
+    {
+        g_proxyModule = module;
+        DisableThreadLibraryCalls(module);
+    }
+    return TRUE;
+}

@@ -903,8 +903,7 @@ namespace
 
         HRESULT STDMETHODCALLTYPE SetCooperativeLevel(HWND, DWORD flags) override
         {
-            if (GetPrivateProfileIntA("Input", "AllowWindowsKey", 0,
-                                      "th075_rescaler.ini") != 0)
+            if (th075::AllowWindowsKeySetting())
             {
                 flags &= ~DISCL_NOWINKEY;
             }
