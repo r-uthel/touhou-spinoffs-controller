@@ -7,6 +7,7 @@ on:
       - "src/proxy/**"
       - "CMakeLists.txt"
       - ".github/workflows/build-proxy.yml"
+      - ".release/**"
   pull_request:
     paths:
       - "src/proxy/**"
@@ -15,7 +16,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-x86:
@@ -90,3 +91,27 @@ jobs:
             dist/th075-dinput8-preview.zip
           if-no-files-found: error
           retention-days: 30
+      - name: Publish preview GitHub Release
+        if: startsWith(github.event.head_commit.message, 'release: publish v0.1.0-preview')
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v0.1.0-preview
+          name: "Touhou Spinoffs Controller v0.1.0 Preview"
+          prerelease: true
+          draft: false
+          generate_release_notes: false
+          body: |
+            ## Experimental preview
+
+            This is an x86 clean-room DirectInput proxy baseline.
+
+            **It does not yet implement DualSense HID input emulation and has not been tested inside the user's TH075 installation.** It forwards DirectInput 8 to Windows and implements the observed `AllowWindowsKey` cooperative-level adjustment.
+
+            Test only in a separate copy of the game folder. Back up the original `dinput8.dll` and keep a rollback copy. Do not treat this preview as a finished controller-support patch.
+          files: |
+            dist/dinput8.dll
+            dist/SHA256SUMS.txt
+            dist/README.txt
+            dist/th075-dinput8-preview.zip
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
