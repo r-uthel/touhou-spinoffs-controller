@@ -82,7 +82,13 @@ This build is a diagnostic follow-up to the reported startup crash after v0.2.0-
 **Startup-safe default:** the synthetic DualSense HID device defaults to disabled in v0.2.1 diagnostics preview. Set ` [Input] EnableDualSenseHID=1 ` in `th075_rescaler.ini` to enable it. This isolates ordinary startup from HID injection while collecting baseline diagnostics.
 
 
-## v0.2.2 configuration-path fix — CI verified
+## Published v0.2.2 configuration-path fix
+
+- Release: https://github.com/r-uthel/touhou-spinoffs-controller/releases/tag/v0.2.2-config-path-fix
+- Workflow run: https://github.com/r-uthel/touhou-spinoffs-controller/actions/runs/51938604755
+- DLL SHA-256: `3E0F73EDDB690987592F9515C1D46A53E42B2D267971D5DD3335364A57AA42C7`
+- PE: 32-bit x86; `DirectInput8Create` exported at ordinal 1.
+- Windows x86 compilation and PE verification: passed.
 
 - The configuration file is resolved beside the loaded `dinput8.dll`, not relative to the process working directory.
 - Startup diagnostics record the exact resolved INI path, file existence, raw setting strings, and effective values for `AllowWindowsKey` and `EnableDualSenseHID`.
