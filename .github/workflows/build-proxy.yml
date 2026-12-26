@@ -30,21 +30,63 @@ jobs:
       - name: Compile Release DLL
         run: cmake --build build --config Release --parallel
 
-      - name: Verify output exists
+      - name: Verify PE architecture and exports
         shell: pwsh
         run: |
           $dll = "build/Release/dinput8.dll"
-          if (!(Test-Path $dll)) {
-            throw "Expected x86 proxy was not produced: $dll"
+          if (!(Test-Path $dll)) { throw "Expected proxy not found: $dll" }
+
+          $headers = & dumpbin /headers $dll
+          $headers | Out-File build/pe-headers.txt -Encoding utf8
+          if (($headers -join "`n") -notmatch "14C machine") {
+            throw "Output is not a 32-bit x86 PE."
           }
+
+          $exports = & dumpbin /exports $dll
+          $exports | Out-File build/exports.txt -Encoding utf8
+          if (($exports -join "`n") -notmatch "1\s+0+.*DirectInput8Create") {
+            throw "DirectInput8Create ordinal 1 was not found in the export table."
+          }
+
+          $deps = & dumpbin /dependents $dll
+          $deps | Out-File build/dependents.txt -Encoding utf8
+          if (($deps -join "`n") -match "VCRUNTIME140\.dll|MSVCP140\.dll") {
+            throw "The proxy unexpectedly depends on a separately-installed VC runtime DLL."
+          }
+
           $hash = (Get-FileHash -Algorithm SHA256 $dll).Hash
-          Write-Host "Built $dll"
+          "SHA256  $hash  dinput8.dll" | Out-File build/SHA256SUMS.txt -Encoding ascii
+          Write-Host "Built and inspected x86 proxy."
           Write-Host "SHA256: $hash"
 
-      - name: Upload build artifact
+      - name: Assemble preview package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item build/Release/dinput8.dll dist/dinput8.dll
+          Copy-Item build/SHA256SUMS.txt dist/SHA256SUMS.txt
+          @'
+          TH075 DirectInput proxy recreation — preview build
+
+          This is an experimental clean-room proxy baseline.
+          It forwards DirectInput 8 and preserves the observed AllowWindowsKey
+          cooperative-level adjustment. It does NOT yet add DualSense HID
+          emulation and has NOT been tested in the user's game installation.
+
+          Do not overwrite your original DLL. Test only in a separate copy
+          of the game folder and retain a verified backup for rollback.
+          '@ | Set-Content dist/README.txt -Encoding utf8
+
+          Compress-Archive -Path dist/* -DestinationPath dist/th075-dinput8-preview.zip -Force
+
+      - name: Upload preview artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: th075-dinput8-proxy-x86
-          path: build/Release/dinput8.dll
+          name: th075-dinput8-proxy-x86-preview
+          path: |
+            dist/dinput8.dll
+            dist/SHA256SUMS.txt
+            dist/README.txt
+            dist/th075-dinput8-preview.zip
           if-no-files-found: error
           retention-days: 30
