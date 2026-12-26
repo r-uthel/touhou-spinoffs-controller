@@ -1,0 +1,3 @@
+Release trigger for the experimental TH075 DirectInput proxy preview.
+
+The release workflow builds x86, verifies the exported entry point and PE architecture, and publishes the resulting preview assets. This preview does not yet implement DualSense HID emulation.
