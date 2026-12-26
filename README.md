@@ -4,7 +4,7 @@ An in-process, game-folder controller compatibility project for Touhou fighting-
 
 The immediate target is an English-patched v1.11 installation and a Sony DualSense controller. The intended result is a drop-in modification loaded with the game, allowing the game itself to read controller input through its existing DirectInput path. No external mapper, keyboard emulation, Steam Input dependency, or separate launcher is intended.
 
-> **Latest preview: [v0.2.1 diagnostics release](https://github.com/r-uthel/touhou-spinoffs-controller/releases/tag/v0.2.1-diagnostics-preview).** This build writes `TH075-DInput8.log` to the Windows Downloads folder, records initialization and unhandled exception details, and defaults the synthetic HID device to disabled for startup isolation. Set `[Input] EnableDualSenseHID=1` to opt in. The HID implementation and startup stability still require runtime validation in TH075.
+> **Latest preview: v0.2.2 configuration-path fix (CI verified).** This build resolves `th075_rescaler.ini` beside the loaded `dinput8.dll` instead of using the process working directory, and logs the exact path, file presence, raw configuration text and effective values. The DualSense HID layer remains opt-in with `EnableDualSenseHID=1`. Runtime testing in TH075 is still required.
 
 ## Goals
 
@@ -59,7 +59,7 @@ The TH075 v1.11 reconstruction used for input-path research is [N0zoM1z0/th075](
 
 ## Startup diagnostics
 
-The v0.2.1 diagnostics build writes `TH075-DInput8.log` to the Windows Downloads known folder. If Downloads is redirected, the log follows that location. It records the proxy entry point, DirectInput forwarding, DualSense HID discovery/open/read, device acquisition, and the first successful state read. Unhandled exceptions include their code and fault address.
+The diagnostics build writes `TH075-DInput8.log` to the Windows Downloads known folder. If Downloads is redirected, the log follows that location. It records proxy initialization, the exact INI path resolved beside `dinput8.dll`, whether that file exists, raw and effective setting values, DirectInput enumeration results, HID discovery/open/read, device acquisition, and the first successful state read. Unhandled exceptions include their code and fault address.
 
 The synthetic HID device is disabled by default. First test ordinary startup with no configuration change. To opt in to the DualSense HID device, add this line under the existing `[Input]` section of `th075_rescaler.ini`:
 

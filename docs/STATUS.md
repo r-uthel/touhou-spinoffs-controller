@@ -80,3 +80,14 @@ This build is a diagnostic follow-up to the reported startup crash after v0.2.0-
 
 
 **Startup-safe default:** the synthetic DualSense HID device defaults to disabled in v0.2.1 diagnostics preview. Set ` [Input] EnableDualSenseHID=1 ` in `th075_rescaler.ini` to enable it. This isolates ordinary startup from HID injection while collecting baseline diagnostics.
+
+
+## v0.2.2 configuration-path fix — CI verified
+
+- The configuration file is resolved beside the loaded `dinput8.dll`, not relative to the process working directory.
+- Startup diagnostics record the exact resolved INI path, file existence, raw setting strings, and effective values for `AllowWindowsKey` and `EnableDualSenseHID`.
+- DirectInput enumeration diagnostics record the requested device class and flags, native HRESULT, and number of native device callbacks.
+- The synthetic HID device remains opt-in by default. Set `EnableDualSenseHID=1` under `[Input]` in the INI beside the proxy to enable it.
+- The x86 build compiled and passed PE export/import verification. Runtime behavior with the user's game and controller remains to be retested.
+
+Release publication is being prepared after the CI-verified configuration-path fix.
