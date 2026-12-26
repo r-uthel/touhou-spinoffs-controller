@@ -78,7 +78,7 @@ jobs:
           if-no-files-found: error
           retention-days: 30
       - name: Publish preview GitHub Release
-        if: startsWith(github.event.head_commit.message, 'release: publish v0.1.0-preview')
+        if: "${{ startsWith(github.event.head_commit.message, 'release: publish v0.1.0-preview') }}"
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v0.1.0-preview
