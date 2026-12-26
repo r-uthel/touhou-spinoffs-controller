@@ -830,7 +830,11 @@ namespace
             if (!header)
                 return DIERR_INVALIDPARAM;
 
-            if (IsEqualGUID(property, DIPROP_RANGE) &&
+            // DIPROP_* identifiers are encoded pseudo-GUID pointer values
+            // (for example DIPROP_RANGE is address 4), not ordinary GUIDs.
+            // Comparing them with IsEqualGUID dereferences that address and
+            // crashes. Compare the reference addresses without dereferencing.
+            if (&property == &DIPROP_RANGE &&
                 header->dwSize >= sizeof(DIPROPRANGE))
             {
                 const auto* range = reinterpret_cast<const DIPROPRANGE*>(header);
