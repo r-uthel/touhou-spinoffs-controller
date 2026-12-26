@@ -94,6 +94,7 @@ jobs:
             dist/th075-dualsense-hid-preview.zip
           if-no-files-found: error
           retention-days: 30
+      # Release marker build: v0.2.1-diagnostics-preview
       - name: Publish preview GitHub Release
         if: "${{ startsWith(github.event.head_commit.message, 'release: publish v0.2.1-diagnostics-preview') }}"
         uses: softprops/action-gh-release@v2
