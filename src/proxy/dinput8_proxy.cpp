@@ -6,6 +6,8 @@
 #include <dinput.h>
 #include <new>
 
+#include "../directinput/dualsense_device.h"
+
 namespace
 {
     using DirectInput8CreateFn = HRESULT (WINAPI*)(
@@ -346,6 +348,26 @@ namespace
         volatile LONG references_;
     };
 
+    struct EnumDevicesBridge
+    {
+        LPDIENUMDEVICESCALLBACKA callback = nullptr;
+        LPVOID userContext = nullptr;
+        bool stopped = false;
+    };
+
+    BOOL CALLBACK ForwardDeviceEnumeration(
+        LPCDIDEVICEINSTANCEA instance, LPVOID context) noexcept
+    {
+        auto* bridge = static_cast<EnumDevicesBridge*>(context);
+        if (!bridge || !bridge->callback)
+            return DIENUM_STOP;
+
+        const BOOL result = bridge->callback(instance, bridge->userContext);
+        if (result == DIENUM_STOP)
+            bridge->stopped = true;
+        return result;
+    }
+
     class DirectInputProxyA final : public IDirectInput8A
     {
     public:
@@ -399,6 +421,9 @@ namespace
                 return E_POINTER;
             *output = nullptr;
 
+            if (!outer && IsEqualGUID(device, th075::DualSenseInstanceGuid()))
+                return th075::CreateDualSenseDevice(output);
+
             IDirectInputDevice8A* realDevice = nullptr;
             const HRESULT result = real_->CreateDevice(device, &realDevice, outer);
             if (FAILED(result))
@@ -430,7 +455,34 @@ namespace
             DWORD deviceType, LPDIENUMDEVICESCALLBACKA callback,
             LPVOID context, DWORD flags) override
         {
-            return real_->EnumDevices(deviceType, callback, context, flags);
+            if (!callback)
+                return real_->EnumDevices(deviceType, callback, context, flags);
+
+            EnumDevicesBridge bridge{callback, context, false};
+            const HRESULT result = real_->EnumDevices(
+                deviceType, ForwardDeviceEnumeration, &bridge, flags);
+
+            if (FAILED(result) || bridge.stopped)
+                return result;
+
+            // The synthetic DualSense is exposed only for game-controller or
+            // all-device enumeration, and only while its HID collection exists.
+            if (deviceType != DI8DEVCLASS_GAMECTRL &&
+                deviceType != DI8DEVCLASS_ALL)
+            {
+                return result;
+            }
+
+            if (!th075::IsDualSenseConnected())
+                return result;
+
+            DIDEVICEINSTANCEA instance{};
+            th075::FillDualSenseInstance(&instance);
+            const BOOL callbackResult = callback(&instance, context);
+            if (callbackResult == DIENUM_STOP)
+                Trace("DualSense enumeration callback requested stop");
+
+            return result;
         }
 
         HRESULT STDMETHODCALLTYPE GetDeviceStatus(REFGUID instance) override

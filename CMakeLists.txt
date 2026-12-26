@@ -13,6 +13,7 @@ endif()
 add_library(dinput8 SHARED
     src/proxy/dinput8_proxy.cpp
     src/proxy/dinput8_proxy.def
+    src/directinput/dualsense_device.cpp
 )
 
 target_compile_features(dinput8 PRIVATE cxx_std_17)
@@ -36,3 +37,6 @@ if(MSVC)
     set_property(TARGET dinput8 PROPERTY
         MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 endif()
+
+# Windows HID discovery and input-report parsing for the in-process DualSense device.
+target_link_libraries(dinput8 PRIVATE hid setupapi)

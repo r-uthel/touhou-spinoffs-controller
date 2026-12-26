@@ -129,6 +129,7 @@ def main() -> int:
     parser.add_argument("--export", default="DirectInput8Create")
     parser.add_argument("--ordinal", type=int, default=1)
     parser.add_argument("--forbid-import", action="append", default=[])
+    parser.add_argument("--require-import", action="append", default=[])
     args = parser.parse_args()
 
     try:
@@ -145,6 +146,10 @@ def main() -> int:
         found = [name for name in pe["imports"] if name.casefold() in forbidden]
         if found:
             raise PEError("forbidden runtime imports found: " + ", ".join(found))
+        required = {name.casefold() for name in args.require_import}
+        missing = sorted(required - {name.casefold() for name in pe["imports"]})
+        if missing:
+            raise PEError("required imports missing: " + ", ".join(missing))
         print(f"PE verified: {pe['architecture']} (machine 0x{pe['machine']:04X})")
         print(f"Size: {pe['size']} bytes")
         print(f"Export: {args.export} @ {args.ordinal}")

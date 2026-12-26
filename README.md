@@ -4,7 +4,7 @@ An in-process, game-folder controller compatibility project for Touhou fighting-
 
 The immediate target is an English-patched v1.11 installation and a Sony DualSense controller. The intended result is a drop-in modification loaded with the game, allowing the game itself to read controller input through its existing DirectInput path. No external mapper, keyboard emulation, Steam Input dependency, or separate launcher is intended.
 
-> **Status: v0.1.0-preview published.** This is a behavioral recreation, not a byte-identical reconstruction of the original binary. It forwards to Windows DirectInput and preserves the observed `AllowWindowsKey` adjustment. DualSense emulation has not yet been added. [Download the preview](https://github.com/r-uthel/touhou-spinoffs-controller/releases/tag/v0.1.0-preview).
+> **Status: DualSense HID implementation in progress.** The source now exposes an in-process HID-backed DirectInput device for Sony DualSense VID 054C / PID 0CE6. It is not yet validated in TH075; CI build success is not the same as game compatibility. The previous baseline is [v0.1.0-preview](https://github.com/r-uthel/touhou-spinoffs-controller/releases/tag/v0.1.0-preview).
 
 ## Goals
 
@@ -12,7 +12,7 @@ The immediate target is an English-patched v1.11 installation and a Sony DualSen
 - Preserve the installed DirectInput 8 proxy behavior, including `AllowWindowsKey`.
 - Make the DualSense available as a conventional DirectInput game controller.
 - Prefer the game's native DirectInput enumeration and state path where possible.
-- Add an in-process HID-backed compatibility device only if native DirectInput does not expose usable DualSense state.
+- Expose an in-process HID-backed DirectInput device for the DualSense without installing a driver or launching an external mapper.
 - Preserve analog axes, D-pad, face buttons, simultaneous diagonals, foreground/exclusive acquisition, and existing keyboard input.
 - Keep the original game executable and English translation untouched.
 - Make builds reproducible and provide diagnostics for enumeration, acquisition, polling, and device-state failures.
@@ -29,7 +29,18 @@ The immediate target is an English-patched v1.11 installation and a Sony DualSen
 
 ## Build
 
-The Windows x86 workflow builds `dinput8.dll` from `src/proxy` using CMake and the Visual Studio toolchain. A successful workflow uploads a 30-day artifact named `th075-dinput8-proxy-x86`.
+The Windows x86 workflow builds `dinput8.dll` from the proxy and HID-backed DirectInput modules using CMake and the Visual Studio toolchain. It links only the Windows HID and SetupAPI system libraries in addition to the statically linked MSVC runtime. A successful workflow uploads a 30-day x86 preview artifact.
+
+## Current DualSense implementation
+
+- Detects the Sony DualSense HID gamepad collection by VID 054C / PID 0CE6.
+- Adds a stable synthetic DirectInput 8 game-controller instance during game-controller enumeration.
+- Creates an in-process `IDirectInputDevice8A` implementation for that instance.
+- Reads HID input reports on a dedicated overlapped-I/O thread and parses the Windows HID report descriptor.
+- Maps left/right sticks, analog triggers, D-pad hat, face buttons, shoulder buttons, Create, Options, stick clicks, PS, touchpad and mute into `DIJOYSTATE`.
+- Preserves the proxy's observed `AllowWindowsKey` handling.
+
+The implementation has not yet been exercised in the user's TH075 installation. The exact device selector behavior and the game's button/axis configuration still need verification. The preview does not provide force feedback or buffered DirectInput event data.
 
 See [docs/RECREATION_NOTES.md](docs/RECREATION_NOTES.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), and [docs/UPLOAD_CHECKLIST.md](docs/UPLOAD_CHECKLIST.md).
 

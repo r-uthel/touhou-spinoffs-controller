@@ -1,116 +1,58 @@
 # Architecture and implementation plan
 
-## Goal
+## In-process design
 
-Make the DualSense available to Touhou 7.5 as a normal DirectInput 8 game controller **inside the game's process**, using the already-installed game-folder `dinput8.dll` proxy as the integration point.
+The game continues to call its existing DirectInput 8 API. The game-folder `dinput8.dll` proxy forwards native DirectInput calls as before and adds one process-local synthetic joystick for the connected DualSense.
 
-The target game requests the legacy `DIJOYSTATE` data format. The patch must satisfy that contract without changing the original executable or requiring a separate launcher.
+No external mapper, keyboard emulation, Steam Input, kernel driver, virtual bus driver, or separate launcher is used.
 
-## Do not assume a virtual controller is required
+## Device discovery and identity
 
-The game already enumerates DirectInput game controllers. The user's current proxy already wraps `IDirectInput8A` and `IDirectInputDevice8A` interfaces. Before adding another backend, instrument the existing proxy and establish:
+- Enumerate present HID interfaces using SetupAPI and the HID class GUID.
+- Match Sony VID `054C` / PID `0CE6`.
+- Verify that the top-level collection is Generic Desktop / Game Pad or Joystick.
+- Expose one synthetic DirectInput joystick using a stable project GUID.
+- Intercept `CreateDevice` only for that synthetic GUID; all other device creation remains on the system DirectInput implementation.
 
-1. Whether system DirectInput `EnumDevices(DI8DEVCLASS_GAMECTRL, DIEDFL_ATTACHEDONLY)` reports the DualSense.
-2. Whether `CreateDevice` succeeds for that device.
-3. Whether it can be acquired under the game's exclusive/foreground cooperative level.
-4. Whether `Poll` and `GetDeviceState(sizeof(DIJOYSTATE))` return useful state.
-5. Whether the game's saved device selector chooses the returned device.
+The synthetic device is appended after system-provided game-controller devices. If the native stack already exposes the DualSense, the list can contain both native and synthetic entries.
 
-This diagnostic-first approach avoids building a synthetic device unnecessarily.
+## HID report handling
 
-## Preferred implementation stages
+- Open the matching gamepad collection for overlapped input.
+- Read reports on a dedicated thread; the game thread only copies the most recent complete state.
+- Use `HidP_GetCaps`, `HidP_GetValueCaps`, `HidP_GetButtonCaps`, `HidP_GetUsageValue`, and `HidP_GetUsages` to decode the device's own report descriptor.
+- Do not depend on fixed USB report offsets. The HID parser uses the descriptor's report IDs and collection metadata.
+- Map the six Generic Desktop axes into the six `DIJOYSTATE` axes, with the left stick on X/Y, the right stick on Rx/Ry, and L2/R2 on Z/Rz.
+- Map the hat switch to DirectInput POV angles, including diagonal positions.
+- Map the 15 button usages to a stable DirectInput button order.
 
-### Stage 0 — preserve and understand the current proxy
+The descriptor-driven path is intended to accommodate the different USB and Bluetooth report layouts exposed by Windows, but Bluetooth has not yet been tested.
 
-- Obtain the exact source tree and build project for the installed TH075 `DINPUT8.dll`.
-- Record exports, architecture, compiler version, dependencies, and build flags.
-- Rebuild it unchanged and compare exports/behavior before touching controller code.
-- Preserve forwarding to the system `dinput8.dll`.
-- Preserve current `SetCooperativeLevel` handling for `DISCL_NOWINKEY` and `AllowWindowsKey`.
-- Preserve all currently proxied DirectInput interface versions and methods.
+## DirectInput contract
 
-No replacement DLL should be deployed until this stage is reproducible.
+The synthetic `IDirectInputDevice8A` supports the TH075 legacy path:
 
-### Stage 1 — add opt-in diagnostics
+1. `SetDataFormat(c_dfDIJoystick)`
+2. `SetCooperativeLevel`
+3. `Acquire`
+4. `Poll`
+5. `GetDeviceState(sizeof(DIJOYSTATE))`
+6. `Unacquire`
 
-Add a small file logger controlled by a config flag, disabled by default in release builds. Log only the minimum necessary data:
+It reports six absolute axes, 15 buttons and one POV hat. Axis ranges default to -1000..1000 and honor `DIPROP_RANGE`.
 
-- DirectInput object creation and interface version.
-- Enumeration callback entries (GUIDs, device type, product/vendor IDs, capabilities).
-- Device creation HRESULTs.
-- Data-format and cooperative-level HRESULTs.
-- Acquire, Poll, and GetDeviceState HRESULTs.
-- Device object and selected index mapping.
-- Compact state snapshots when diagnostic mode is enabled.
+Force feedback, buffered object events and image-info APIs are not implemented. Unsupported calls return an error rather than claiming successful output.
 
-Avoid logging every frame. Use rate limiting and transition-based logging so diagnostics cannot materially affect input latency.
+## Preserving existing behavior
 
-### Stage 2 — test native DirectInput
+- The system `dinput8.dll` is loaded from the Windows system directory to avoid proxy recursion.
+- All non-synthetic device creation and enumeration continue to the system implementation.
+- Existing wrappers continue to forward the original DirectInput calls.
+- `[Input] AllowWindowsKey=1` continues to remove `DISCL_NOWINKEY` on both forwarded and synthetic device cooperative-level requests.
+- The original `d3d8.dll` rescaler and game files are not modified by the build.
 
-If DirectInput already exposes the DualSense and its state is valid, keep the native device path. Fix selection/configuration only if evidence proves the game is selecting no device or the wrong enumeration index.
+## Current validation requirements
 
-If enumeration succeeds but state format or acquisition behavior is incompatible, add the smallest necessary normalization in the existing proxy.
+The CI build can verify compilation, x86 PE architecture, export ordinal and static runtime dependencies. It cannot verify real controller input.
 
-### Stage 3 — add an in-process HID-backed DirectInput device only if required
-
-If the native DirectInput device is missing or unusable, add a proxy-provided virtual `IDirectInputDevice8A` implementation backed by Windows HID reads for the DualSense.
-
-The virtual device must:
-- Appear through `IDirectInput8A::EnumDevices` as a joystick/game controller.
-- Have a stable synthetic instance GUID and product identity.
-- Be creatable through `IDirectInput8A::CreateDevice`.
-- Implement correct COM lifetime and reference counting.
-- Support the `c_dfDIJoystick` format requested by TH075.
-- Return a complete, initialized `DIJOYSTATE` for every successful `GetDeviceState`.
-- Implement `Poll`, `Acquire`, `Unacquire`, `GetDeviceInfo`, `GetCapabilities`, `SetDataFormat`, `SetProperty`, and cooperative-level behavior required by the game.
-- Preserve the game's axis range (-1000 to +1000).
-- Normalize triggers and sticks consistently, with configurable deadzone.
-- Preserve D-pad as a hat or expose it as directional state without losing diagonals.
-- Map face buttons and other buttons deterministically.
-- Return correct DirectInput HRESULTs; never report success for unsupported operations without valid output.
-
-The virtual device is a process-local COM object. Do not install a kernel driver or create a global virtual gamepad.
-
-### Stage 4 — installation and rollback
-
-- Ship only the rebuilt proxy and required new dependencies, with manifest and checksums.
-- Never overwrite the user's only copy of the existing proxy.
-- Installer/patcher must create a verified backup and support restoration.
-- Do not package the game executable, translation DLL, data archives, or copyrighted assets.
-
-## Planned module boundaries
-
-Names are proposals; implementation files do not exist yet.
-
-| Module | Responsibility |
-| --- | --- |
-| `proxy/DirectInput8Proxy` | Existing export and COM forwarding layer |
-| `directinput/DeviceEnumeration` | Native pass-through plus optional synthetic-device entry |
-| `directinput/VirtualJoystickDevice` | DirectInput 8 device COM implementation |
-| `dualsense/HidDevice` | Locate/open supported HID interface and read reports |
-| `dualsense/ReportDecoder` | Decode buttons, hat, axes, and triggers |
-| `common/Diagnostics` | Rate-limited logging and HRESULT formatting |
-| `install/BackupAndRestore` | Optional safe install/restore tooling |
-
-## Build constraints
-
-- The target process is 32-bit; the loaded proxy must be x86.
-- Build as a Windows DLL with the same export names/ordinals expected by the current game-folder proxy.
-- Preserve current dependencies and runtime model; do not add SDL or another library until the existing source/build has been inspected and a concrete need established.
-- Prefer a self-contained build with pinned dependencies and no network access at runtime.
-- No release binary is valid until tested against the user's exact proxy baseline and English-patched target installation.
-
-## Acceptance criteria
-
-1. Game starts normally with modified DLL.
-2. Rescaler and window behavior remain unchanged.
-3. `AllowWindowsKey` behavior remains unchanged.
-4. Controller appears in game's DirectInput enumeration.
-5. Controller is created, acquired, polled, and read without repeated errors.
-6. Left stick and D-pad produce all eight directions, including diagonals.
-7. Face buttons and required shoulder/options buttons map correctly.
-8. Keyboard input continues working.
-9. Focus loss/regain does not leave the device stuck or produce permanently held buttons.
-10. Unplug/reconnect and USB/Bluetooth mode changes fail safely.
-11. No measurable input lag, excessive CPU use, or unbounded diagnostic logging.
-12. Original proxy can be restored exactly from backup.
+A separate copied game folder must be used to test enumeration, device selection, live state values, keyboard, rescaler behavior, focus transitions and unplug/reconnect before calling this a working TH075 patch.
