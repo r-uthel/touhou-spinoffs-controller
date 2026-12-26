@@ -27,7 +27,7 @@ def read_u32(data: bytes, offset: int) -> int:
 def read_c_string(data: bytes, offset: int) -> str:
     if offset < 0 or offset >= len(data):
         raise PEError(f"invalid string offset 0x{offset:X}")
-    end = data.find(b"\\0", offset)
+    end = data.find(b"\0", offset)
     if end < 0:
         raise PEError(f"unterminated string at 0x{offset:X}")
     return data[offset:end].decode("ascii", errors="replace")
@@ -38,7 +38,7 @@ def inspect_pe(path: Path) -> dict:
     if len(data) < 0x40 or data[:2] != b"MZ":
         raise PEError("missing DOS MZ header")
     pe = read_u32(data, 0x3C)
-    if data[pe:pe + 4] != b"PE\\0\\0":
+    if data[pe:pe + 4] != b"PE\0\0":
         raise PEError("missing PE signature")
 
     machine = read_u16(data, pe + 4)
@@ -59,7 +59,7 @@ def inspect_pe(path: Path) -> dict:
     section_start = optional + optional_size
     for index in range(section_count):
         base = section_start + index * 40
-        name = data[base:base + 8].split(b"\\0", 1)[0].decode("ascii", "replace")
+        name = data[base:base + 8].split(b"\0", 1)[0].decode("ascii", "replace")
         virtual_size = read_u32(data, base + 8)
         virtual_address = read_u32(data, base + 12)
         raw_size = read_u32(data, base + 16)
