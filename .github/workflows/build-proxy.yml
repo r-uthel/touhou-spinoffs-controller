@@ -97,10 +97,10 @@ jobs:
           retention-days: 30
       # Release marker build: v0.2.5-native-slot-fix
       - name: Publish preview GitHub Release
-        if: "${{ startsWith(github.event.head_commit.message, 'release: publish v0.2.3-device-contract-preview') }}"
+        if: "${{ startsWith(github.event.head_commit.message, 'release: publish v0.2.5-native-slot-fix') }}"
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v0.2.3-device-contract-preview
+          tag_name: v0.2.5-native-slot-fix
           name: "Touhou Spinoffs Controller v0.2.5 Native Slot Fix"
           prerelease: true
           draft: false
@@ -108,25 +108,25 @@ jobs:
           body: |
             ## Native DualSense slot routing and input visibility
 
-          The previous runtime log isolated the startup crash to comparing
-          DirectInput's `DIPROP_RANGE` pseudo-GUID with `IsEqualGUID`.
-          That call dereferenced the encoded value `0x4`; it is now compared
-          by identifier address.
+            The previous runtime log isolated the startup crash to comparing
+            DirectInput's `DIPROP_RANGE` pseudo-GUID with `IsEqualGUID`.
+            That call dereferenced the encoded value `0x4`; it is now compared
+            by identifier address.
 
-          The previous build passed the native DualSense entry through and
-          appended a second synthetic entry. TH075 stores devices by their
-          enumeration index, so an existing configuration could still read
-          the native entry rather than the synthetic HID state. This build
-          replaces the native DualSense entry in-place when detected, keeping
-          the original slot/index, and avoids appending a duplicate.
+            The previous build passed the native DualSense entry through and
+            appended a second synthetic entry. TH075 stores devices by their
+            enumeration index, so an existing configuration could still read
+            the native entry rather than the synthetic HID state. This build
+            replaces the native DualSense entry in-place when detected, keeping
+            the original slot/index, and avoids appending a duplicate.
 
-          HID-decoded and DirectInput-returned button masks are logged only
-          when they change. No per-frame state telemetry is emitted.
+            HID-decoded and DirectInput-returned button masks are logged only
+            when they change. No per-frame state telemetry is emitted.
 
-          TH075 defaults to keyboard input (`device=-1`). Select the DualSense
-          and save the mappings with the English `config_e.exe` utility.
-          The build is CI-verified; final game input behavior still requires
-          runtime testing. Use a separate game-folder copy.
+            TH075 defaults to keyboard input (`device=-1`). Select the DualSense
+            and save the mappings with the English `config_e.exe` utility.
+            The build is CI-verified; final game input behavior still requires
+            runtime testing. Use a separate game-folder copy.
           files: |
             dist/dinput8.dll
             dist/SHA256SUMS.txt
