@@ -242,7 +242,7 @@ namespace th075::diag
         if (InterlockedCompareExchange(&g_filterInstalled, 1, 0) == 0)
             g_previousFilter = SetUnhandledExceptionFilter(HandleUnhandledException);
 
-        Writef("=== DirectInput proxy entry; log target=%ls; version=0.2.3-device-contract-preview ===",
+        Writef("=== DirectInput proxy entry; log target=%ls; version=0.2.5-native-slot-fix ===",
                g_logLocation);
     }
 
