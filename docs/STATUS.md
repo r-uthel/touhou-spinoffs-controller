@@ -60,7 +60,14 @@ The proxy now exposes a process-local synthetic DirectInput gamepad for the Sony
 Do not install this over the only copy of the original DLL. Runtime success has not yet been established.
 
 
-## v0.2.1 diagnostics preview
+## Published v0.2.1 diagnostics preview
+
+- Release: https://github.com/r-uthel/touhou-spinoffs-controller/releases/tag/v0.2.1-diagnostics-preview
+- Workflow run: https://github.com/r-uthel/touhou-spinoffs-controller/actions/runs/51937388121
+- DLL SHA-256: `fd533781AE8C23CAC8AB972E328D46405381F0AFC81B4587F167404C0BD72D85`
+- PE: 32-bit x86; `DirectInput8Create` exported at ordinal 1.
+- CI compilation and PE verification: passed.
+- Synthetic DualSense HID injection: disabled by default; opt in with `[Input] EnableDualSenseHID=1`.
 
 The diagnostics follow-up adds:
 - A log at the Windows Downloads known folder: \`TH075-DInput8.log\` (including redirected Downloads locations).
