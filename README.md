@@ -4,7 +4,7 @@ An in-process, game-folder controller compatibility project for Touhou fighting-
 
 The immediate target is an English-patched v1.11 installation and a Sony DualSense controller. The intended result is a drop-in modification loaded with the game, allowing the game itself to read controller input through its existing DirectInput path. No external mapper, keyboard emulation, Steam Input dependency, or separate launcher is intended.
 
-> **Status: v0.2.0 DualSense HID preview build verified by CI.** The x86 proxy now includes an in-process HID-backed DirectInput gamepad for Sony DualSense VID 054C / PID 0CE6. The build and PE checks pass, but the new device has not yet been tested inside TH075. Runtime device selection and actual game input still need validation.
+> **Status: [v0.2.0-preview published](https://github.com/r-uthel/touhou-spinoffs-controller/releases/tag/v0.2.0-preview).** The x86 proxy now includes an in-process HID-backed DirectInput gamepad for Sony DualSense VID 054C / PID 0CE6. CI compilation and PE checks pass, but the new device has not yet been tested inside TH075. Runtime device selection and actual game input still need validation.
 
 ## Goals
 
@@ -42,7 +42,7 @@ The Windows x86 workflow builds `dinput8.dll` from the proxy and HID-backed Dire
 
 The implementation has not yet been exercised in the user's TH075 installation. The exact device selector behavior and the game's button/axis configuration still need verification. The preview does not provide force feedback or buffered DirectInput event data.
 
-The verified CI build produced SHA-256 `732F219FDF2FDC2309C3398D2F28927932637498FAC9B58218D56315A99CF826`.
+The published v0.2.0-preview DLL SHA-256 is `7B81B994861E3371E38B5E3F017A6070E231AD534486E6C06C671EEC86CEEC71`. Download it from the [GitHub release](https://github.com/r-uthel/touhou-spinoffs-controller/releases/tag/v0.2.0-preview).
 
 See [docs/RECREATION_NOTES.md](docs/RECREATION_NOTES.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), and [docs/UPLOAD_CHECKLIST.md](docs/UPLOAD_CHECKLIST.md).
 

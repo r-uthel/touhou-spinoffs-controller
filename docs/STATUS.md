@@ -2,7 +2,7 @@
 
 ## Current phase
 
-**Phase 2: in-process DualSense HID-backed DirectInput implementation — x86 CI build verified; runtime testing pending.**
+**Phase 2: in-process DualSense HID-backed DirectInput implementation — v0.2.0-preview published; runtime testing pending.**
 
 The proxy now exposes a process-local synthetic DirectInput gamepad for the Sony DualSense. TH075 can reach it through its existing DirectInput 8 enumeration and device-creation calls; actual selection and live input remain to be verified in the user's installation.
 
@@ -40,13 +40,13 @@ The proxy now exposes a process-local synthetic DirectInput gamepad for the Sony
 - No force-feedback output or buffered `GetDeviceData` queue is implemented.
 - This is a clean-room behavioral implementation, not a byte-identical rebuild of the original proxy.
 
-## CI build artifact
+## Published v0.2.0-preview
 
-- Workflow run: https://github.com/r-uthel/touhou-spinoffs-controller/actions/runs/51935161445
-- Artifact name: `th075-dualsense-hid-x86-preview`
-- Build SHA-256: `732F219FDF2FDC2309C3398D2F28927932637498FAC9B58218D56315A99CF826`
-
-The v0.1.0 preview remains available at https://github.com/r-uthel/touhou-spinoffs-controller/releases/tag/v0.1.0-preview. It is only a DirectInput forwarding baseline and does not contain the DualSense implementation.
+- Release: https://github.com/r-uthel/touhou-spinoffs-controller/releases/tag/v0.2.0-preview
+- Workflow run: https://github.com/r-uthel/touhou-spinoffs-controller/actions/runs/51935382033
+- DLL SHA-256: `7B81B994861E3371E38B5E3F017A6070E231AD534486E6C06C671EEC86CEEC71`
+- PE: 32-bit x86, `DirectInput8Create` ordinal 1.
+- Imports: `HID.DLL`, `SETUPAPI.dll`, `KERNEL32.dll`, `USER32.dll`.
 
 ## Test procedure
 
