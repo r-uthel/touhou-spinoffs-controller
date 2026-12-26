@@ -670,7 +670,7 @@ namespace
                 return callback(&object, context);
             };
 
-            static constexpr DWORD axisOffsets[6] =
+            static const DWORD axisOffsets[6] =
             {
                 FIELD_OFFSET(DIJOYSTATE, lX), FIELD_OFFSET(DIJOYSTATE, lY),
                 FIELD_OFFSET(DIJOYSTATE, lZ), FIELD_OFFSET(DIJOYSTATE, lRx),
@@ -719,7 +719,7 @@ namespace
                 const BOOL result = emit(
                     DIDFT_PSHBUTTON | DIDFT_MAKEINSTANCE(i),
                     FIELD_OFFSET(DIJOYSTATE, rgbButtons) + i,
-                    DIDOI_ASPECTPUSH, 0x09, buttonUsages[i], buttonNames[i]);
+                    0, 0x09, buttonUsages[i], buttonNames[i]);
                 if (result == DIENUM_STOP)
                     return DI_OK;
             }
