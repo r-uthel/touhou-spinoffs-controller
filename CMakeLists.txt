@@ -18,8 +18,6 @@ add_library(dinput8 SHARED
 target_compile_features(dinput8 PRIVATE cxx_std_17)
 target_compile_definitions(dinput8 PRIVATE
     DIRECTINPUT_VERSION=0x0800
-    WIN32_LEAN_AND_MEAN
-    NOMINMAX
 )
 
 if(MSVC)
