@@ -67,9 +67,9 @@ jobs:
 
           The log records initialization stages, HID open/read failures,
           acquisition and first successful state reads. Unhandled exceptions
-          are logged with their code and fault address. Set [Input]
-          EnableDualSenseHID=0 in th075_rescaler.ini to bypass the synthetic
-          device while preserving the original DirectInput forwarding path.
+          are logged with their code and fault address. The synthetic HID
+          device is disabled by default for startup isolation. Set [Input]
+          EnableDualSenseHID=1 in th075_rescaler.ini to opt in to HID input.
 
           The build is CI-verified but has NOT yet been tested inside the user's
           TH075 installation. Device selection, live control mapping, focus
@@ -108,7 +108,7 @@ jobs:
 
             This x86 clean-room proxy exposes a synthetic HID-backed DirectInput gamepad for Sony DualSense devices (USB VID 054C / PID 0CE6), mapping descriptor-parsed axes, triggers, D-pad and buttons into the legacy `DIJOYSTATE` format used by TH075.
 
-            Startup and failure diagnostics are written to `%USERPROFILE%\\Downloads\\TH075-DInput8.log` (or the Windows redirected Downloads folder). The logger also records unhandled exception codes and fault addresses. Set `[Input] EnableDualSenseHID=0` in `th075_rescaler.ini` to bypass the synthetic device and test the original DirectInput path.
+            Startup and failure diagnostics are written to `%USERPROFILE%\\Downloads\\TH075-DInput8.log` (or the Windows redirected Downloads folder). The logger also records unhandled exception codes and fault addresses. The synthetic HID path defaults to disabled for startup isolation; set `[Input] EnableDualSenseHID=1` in `th075_rescaler.ini` to enable it.
 
             The build is CI-verified but is **not yet runtime-verified in the target game**. Device selection, mappings, focus, reconnect, USB/Bluetooth operation, and whether this resolves the reported startup crash still need testing.
 

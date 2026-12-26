@@ -56,7 +56,7 @@ namespace
     {
         // Set EnableDualSenseHID=0 to bypass the synthetic device and run the
         // original DirectInput path while collecting startup diagnostics.
-        return GetPrivateProfileIntA("Input", "EnableDualSenseHID", 1,
+        return GetPrivateProfileIntA("Input", "EnableDualSenseHID", 0,
                                      "th075_rescaler.ini") != 0;
     }
 

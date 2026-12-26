@@ -272,6 +272,26 @@ namespace
 
         bool Open() noexcept
         {
+            try
+            {
+                return OpenInternal();
+            }
+            catch (const std::bad_alloc&)
+            {
+                Trace("HID Open caught std::bad_alloc; synthetic device disabled");
+                Close();
+                return false;
+            }
+            catch (...)
+            {
+                Trace("HID Open caught an unexpected C++ exception; synthetic device disabled");
+                Close();
+                return false;
+            }
+        }
+
+        bool OpenInternal()
+        {
             if (device_ != INVALID_HANDLE_VALUE)
                 return true;
 

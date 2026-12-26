@@ -70,3 +70,6 @@ The diagnostics follow-up adds:
 - C++ allocation exceptions in HID enumeration and the HID reader thread are caught and logged rather than escaping those boundaries.
 
 This build is a diagnostic follow-up to the reported startup crash after v0.2.0-preview. Logging helps isolate the failure; it does not prove that the crash has been fixed. Test only in a separate game copy.
+
+
+**Startup-safe default:** the synthetic DualSense HID device defaults to disabled in v0.2.1 diagnostics preview. Set ` [Input] EnableDualSenseHID=1 ` in `th075_rescaler.ini` to enable it. This isolates ordinary startup from HID injection while collecting baseline diagnostics.

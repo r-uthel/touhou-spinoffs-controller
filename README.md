@@ -4,7 +4,7 @@ An in-process, game-folder controller compatibility project for Touhou fighting-
 
 The immediate target is an English-patched v1.11 installation and a Sony DualSense controller. The intended result is a drop-in modification loaded with the game, allowing the game itself to read controller input through its existing DirectInput path. No external mapper, keyboard emulation, Steam Input dependency, or separate launcher is intended.
 
-> **Latest preview: v0.2.1 diagnostics follow-up.** This build writes `TH075-DInput8.log` to the Windows Downloads folder, records unhandled exception details, and adds the `[Input] EnableDualSenseHID=0` bypass for testing the original DirectInput path. The HID implementation and startup stability still require runtime validation in TH075.
+> **Latest preview: v0.2.1 diagnostics follow-up.** This build writes `TH075-DInput8.log` to the Windows Downloads folder, records unhandled exception details, and defaults the synthetic HID device to disabled for startup isolation. Set `[Input] EnableDualSenseHID=1` to opt in. The HID implementation and startup stability still require runtime validation in TH075.
 
 ## Goals
 
@@ -64,7 +64,7 @@ The diagnostics build writes \`TH075-DInput8.log\` to the Windows Downloads know
 To bypass the synthetic device while preserving the original DirectInput forwarding, add this line under the existing \`[Input]\` section of \`th075_rescaler.ini\`:
 
 \`\`\`ini
-EnableDualSenseHID=0
+EnableDualSenseHID=1
 \`\`\`
 
 Remove the line or set it to \`1\` to re-enable the HID device.
