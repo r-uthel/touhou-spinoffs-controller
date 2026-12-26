@@ -4,7 +4,7 @@ An in-process, game-folder controller compatibility project for Touhou fighting-
 
 The immediate target is an English-patched v1.11 installation and a Sony DualSense controller. The intended result is a drop-in modification loaded with the game, allowing the game itself to read controller input through its existing DirectInput path. No external mapper, keyboard emulation, Steam Input dependency, or separate launcher is intended.
 
-> **Status: first clean-room proxy source pass committed; build and runtime verification pending.** This is a behavioral recreation, not a byte-identical reconstruction of the original binary. It forwards to Windows DirectInput and preserves the observed `AllowWindowsKey` adjustment. DualSense emulation has not yet been added.
+> **Status: v0.1.0-preview published.** This is a behavioral recreation, not a byte-identical reconstruction of the original binary. It forwards to Windows DirectInput and preserves the observed `AllowWindowsKey` adjustment. DualSense emulation has not yet been added. [Download the preview](https://github.com/r-uthel/touhou-spinoffs-controller/releases/tag/v0.1.0-preview).
 
 ## Goals
 
