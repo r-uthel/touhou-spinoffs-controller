@@ -55,18 +55,24 @@ jobs:
           Copy-Item build/Release/dinput8.dll dist/dinput8.dll
           Copy-Item build/SHA256SUMS.txt dist/SHA256SUMS.txt
           @'
-          TH075 DirectInput proxy recreation — preview build
+          TH075 DirectInput proxy + DualSense HID preview
 
-          This is an experimental clean-room proxy baseline.
-          It forwards DirectInput 8 and preserves the observed AllowWindowsKey
-          cooperative-level adjustment. It does NOT yet add DualSense HID
-          emulation and has NOT been tested in the user's game installation.
+          This x86 clean-room proxy adds an in-process HID-backed DirectInput
+          gamepad for Sony DualSense controllers (USB VID 054C / PID 0CE6).
+          It exposes a synthetic DirectInput 8 device and translates HID input
+          into the legacy DIJOYSTATE format requested by TH075.
 
-          Do not overwrite your original DLL. Test only in a separate copy
-          of the game folder and retain a verified backup for rollback.
+          The build is CI-verified but has NOT yet been tested inside the user's
+          TH075 installation. Device selection, live control mapping, focus
+          handling, reconnect behavior, and Bluetooth operation still need
+          runtime validation. Force feedback and buffered DirectInput events
+          are not implemented.
+
+          Test only in a separate copy of the game folder. Back up the original
+          dinput8.dll and keep the existing d3d8.dll rescaler unchanged.
           '@ | Set-Content dist/README.txt -Encoding utf8
 
-          Compress-Archive -Path dist/* -DestinationPath dist/th075-dinput8-preview.zip -Force
+          Compress-Archive -Path dist/dinput8.dll,dist/README.txt,dist/SHA256SUMS.txt -DestinationPath dist/th075-dualsense-hid-preview.zip -Force
 
       - name: Upload preview artifacts
         uses: actions/upload-artifact@v4
@@ -76,7 +82,7 @@ jobs:
             dist/dinput8.dll
             dist/SHA256SUMS.txt
             dist/README.txt
-            dist/th075-dinput8-preview.zip
+            dist/th075-dualsense-hid-preview.zip
           if-no-files-found: error
           retention-days: 30
       - name: Publish preview GitHub Release
@@ -100,6 +106,6 @@ jobs:
             dist/dinput8.dll
             dist/SHA256SUMS.txt
             dist/README.txt
-            dist/th075-dinput8-preview.zip
+            dist/th075-dualsense-hid-preview.zip
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

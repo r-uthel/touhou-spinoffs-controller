@@ -2,9 +2,9 @@
 
 ## Current phase
 
-**Phase 2: in-process DualSense HID-backed DirectInput implementation — source committed; CI and game validation pending.**
+**Phase 2: in-process DualSense HID-backed DirectInput implementation — x86 CI build verified; runtime testing pending.**
 
-The proxy now has a synthetic joystick path instead of only forwarding native DirectInput objects. It is intended to let TH075 open the Sony DualSense directly through the game's existing DirectInput 8 calls.
+The proxy now exposes a process-local synthetic DirectInput gamepad for the Sony DualSense. TH075 can reach it through its existing DirectInput 8 enumeration and device-creation calls; actual selection and live input remain to be verified in the user's installation.
 
 ## Verified baseline
 
@@ -14,6 +14,9 @@ The proxy now has a synthetic joystick path instead of only forwarding native Di
 - [x] The installed game-folder `DINPUT8.dll` proxy is loaded inside the actual game process.
 - [x] System DirectInput 8 DLL is also loaded.
 - [x] Reconstructed TH075 source shows DirectInput 8 joystick enumeration, acquisition, polling, and `DIJOYSTATE` reads.
+- [x] New HID-backed source compiles as a Windows x86 DLL in GitHub Actions.
+- [x] PE verification passes: PE32/x86, export `DirectInput8Create` ordinal 1.
+- [x] Static import inspection: `HID.DLL`, `SETUPAPI.dll`, `KERNEL32.dll`, `USER32.dll`.
 
 ## Implemented in source — not yet runtime-verified
 
@@ -29,27 +32,29 @@ The proxy now has a synthetic joystick path instead of only forwarding native Di
 
 ## Not yet verified / known limitations
 
-- [ ] Windows x86 CI build of the new HID-backed code.
+- [ ] TH075 selects the synthetic GUID through its configuration/device selector.
 - [ ] The HID interface can be opened while TH075 is running.
-- [ ] TH075's device selector chooses the synthetic GUID rather than the existing unassigned `device == -1` record.
 - [ ] The target game receives live axes, buttons and all eight D-pad directions.
-- [ ] Keyboard, rescaler, window behavior and `AllowWindowsKey` remain unchanged with this new build.
+- [ ] Keyboard, rescaler, window behavior and `AllowWindowsKey` remain unchanged with this build.
 - [ ] Unplug/reconnect, focus loss/regain, and USB/Bluetooth transitions recover safely.
 - No force-feedback output or buffered `GetDeviceData` queue is implemented.
 - This is a clean-room behavioral implementation, not a byte-identical rebuild of the original proxy.
 
-## Previous baseline
+## CI build artifact
 
-- Release: https://github.com/r-uthel/touhou-spinoffs-controller/releases/tag/v0.1.0-preview
-- DLL SHA-256: `923C8B654B4BB8F8B09DA1484EE5F542C0A5B913BA3A5B0A6754AF9636EE5B8D`
+- Workflow run: https://github.com/r-uthel/touhou-spinoffs-controller/actions/runs/51935161445
+- Artifact name: `th075-dualsense-hid-x86-preview`
+- Build SHA-256: `732F219FDF2FDC2309C3398D2F28927932637498FAC9B58218D56315A99CF826`
 
-The v0.1.0 preview is only a DirectInput forwarding baseline and does not contain the DualSense implementation.
+The v0.1.0 preview remains available at https://github.com/r-uthel/touhou-spinoffs-controller/releases/tag/v0.1.0-preview. It is only a DirectInput forwarding baseline and does not contain the DualSense implementation.
 
-## Test procedure for the next preview
+## Test procedure
 
-1. Build the x86 DLL and verify its exports and imports.
-2. In a copied game directory, replace only the copied `dinput8.dll`; keep the original and the existing `d3d8.dll` rescaler untouched.
-3. Set `TH075_DINPUT8_TRACE=1` before launching the game and capture DebugView / debugger output.
-4. Confirm the synthetic device appears in controller enumeration and can be selected in the game configuration.
-5. Test left stick, D-pad diagonals, face buttons, shoulders, triggers, focus loss and reconnect.
-6. Compare keyboard, rescaler/window behavior and `AllowWindowsKey` against the original installation.
+1. Use a copied game directory. Replace only that copy's `dinput8.dll`; keep the original DLL backed up and leave `d3d8.dll` unchanged.
+2. Connect the DualSense over USB before launching the game.
+3. Confirm the synthetic device appears in the game configuration and select it if the UI offers a controller list.
+4. Test left/right stick movement, D-pad diagonals, face buttons, shoulders and triggers.
+5. Check keyboard input, rescaler/window behavior, focus loss and regain.
+6. If input is still absent, launch with `TH075_DINPUT8_TRACE=1` and capture OutputDebugString messages using DebugView or a debugger.
+
+Do not install this over the only copy of the original DLL. Runtime success has not yet been established.
