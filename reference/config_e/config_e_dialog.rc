@@ -1,0 +1,80 @@
+// Clean-room reconstruction of the RT_DIALOG resource found in the
+// user-provided config_e.exe. This preserves the dialog's layout and native
+// control classes/styles only; the original executable's code is not included.
+
+#include <windows.h>
+#include <commctrl.h>
+
+101 DIALOG 0, 0, 279, 235
+STYLE 0x80C800C0
+CAPTION "IaMP configuration"
+FONT 8, "Arial"
+BEGIN
+    CONTROL "UP", 1000, "Button", 0x50020009, 15, 27, 30, 15
+    CONTROL "DOWN", 1005, "Button", 0x50000009, 15, 47, 35, 15
+    CONTROL "LEFT", 1006, "Button", 0x50000009, 15, 67, 30, 15
+    CONTROL "RIGHT", 1007, "Button", 0x50000009, 15, 87, 35, 15
+    CONTROL "A", 1011, "Button", 0x50000009, 15, 115, 30, 15
+    CONTROL "B", 1012, "Button", 0x50000009, 15, 135, 30, 15
+    CONTROL "C", 1013, "Button", 0x50000009, 15, 155, 30, 15
+    CONTROL "D", 1014, "Button", 0x50000009, 15, 175, 30, 15
+    CONTROL "Pause", 1035, "Button", 0x50000009, 15, 200, 35, 15
+
+    CONTROL "UP", 1019, "Button", 0x50000009, 95, 27, 30, 15
+    CONTROL "DOWN", 1020, "Button", 0x50000009, 95, 47, 35, 15
+    CONTROL "LEFT", 1021, "Button", 0x50000009, 95, 67, 30, 15
+    CONTROL "RIGHT", 1022, "Button", 0x50000009, 95, 87, 35, 15
+    CONTROL "A", 1027, "Button", 0x50000009, 95, 115, 30, 15
+    CONTROL "B", 1028, "Button", 0x50000009, 95, 135, 30, 15
+    CONTROL "C", 1029, "Button", 0x50000009, 95, 155, 30, 15
+    CONTROL "D", 1030, "Button", 0x50000009, 95, 175, 30, 15
+    CONTROL "Pause", 1037, "Button", 0x50000009, 95, 200, 35, 15
+
+    CONTROL "Easy", 1042, "Button", 0x50020009, 185, 15, 35, 15
+    CONTROL "Normal", 1048, "Button", 0x50000009, 230, 15, 35, 15
+    CONTROL "Hard", 1049, "Button", 0x50000009, 185, 30, 35, 15
+    CONTROL "Lunatic", 1050, "Button", 0x50000009, 230, 30, 35, 15
+
+    CONTROL "Fullscreen", 1003, "Button", 0x50010003, 180, 55, 80, 15
+    CONTROL "Resize textures", 1004, "Button", 0x50010003, 180, 116, 95, 15
+    CONTROL "16bit color", 1040, "Button", 0x50010003, 180, 101, 70, 15
+    CONTROL "Display juggle meter", 1043, "Button", 0x50010003, 180, 131, 80, 15
+
+    CONTROL "OK", 1, "Button", 0x50010001, 175, 215, 45, 14
+    CONTROL "Cancel", 2, "Button", 0x50010000, 230, 215, 45, 14
+
+    CONTROL "1P", -1, "Button", 0x50000007, 10, 15, 75, 210
+    CONTROL "", 1001, "Edit", 0x50800880, 50, 27, 30, 15
+    CONTROL "", 1008, "Edit", 0x50800880, 50, 47, 30, 15
+    CONTROL "", 1009, "Edit", 0x50800880, 50, 67, 30, 15
+    CONTROL "", 1010, "Edit", 0x50800880, 50, 87, 30, 15
+    CONTROL "", 1015, "Edit", 0x50800880, 50, 115, 30, 15
+    CONTROL "", 1016, "Edit", 0x50800880, 50, 135, 30, 15
+    CONTROL "", 1017, "Edit", 0x50800880, 50, 155, 30, 15
+    CONTROL "", 1018, "Edit", 0x50800880, 50, 175, 30, 15
+
+    CONTROL "2P", -1, "Button", 0x50000007, 90, 15, 75, 210
+    CONTROL "", 1023, "Edit", 0x50800880, 130, 27, 30, 15
+    CONTROL "", 1024, "Edit", 0x50800880, 130, 47, 30, 15
+    CONTROL "", 1025, "Edit", 0x50800880, 130, 67, 30, 15
+    CONTROL "", 1026, "Edit", 0x50800880, 130, 87, 30, 15
+    CONTROL "", 1031, "Edit", 0x50800880, 130, 115, 30, 15
+    CONTROL "", 1032, "Edit", 0x50800880, 130, 135, 30, 15
+    CONTROL "", 1033, "Edit", 0x50800880, 130, 155, 30, 15
+    CONTROL "", 1034, "Edit", 0x50800880, 130, 175, 30, 15
+    CONTROL "", 1036, "Edit", 0x50800880, 50, 200, 30, 15
+    CONTROL "Button configuration", -1, "Button", 0x50000007, 5, 5, 165, 225
+    CONTROL "", 1038, "Edit", 0x50800880, 130, 200, 30, 15
+
+    CONTROL "Difficulty", -1, "Button", 0x50000007, 175, 5, 100, 45
+    CONTROL "Slider1", 1051, "msctls_trackbar32", 0x50010018, 190, 185, 65, 15
+    CONTROL "SFX volume", -1, "Button", 0x50000007, 175, 175, 100, 30
+    CONTROL "Min", -1, "Static", 0x50020000, 180, 191, 15, 8
+    CONTROL "Max", -1, "Static", 0x50020000, 255, 191, 15, 10
+    CONTROL "Slider1", 1052, "msctls_trackbar32", 0x50010018, 190, 155, 65, 15
+    CONTROL "BGM volume", -1, "Button", 0x50000007, 175, 145, 100, 30
+    CONTROL "Min", -1, "Static", 0x50020000, 180, 161, 15, 8
+    CONTROL "Max", -1, "Static", 0x50020000, 255, 161, 15, 10
+    CONTROL "1/2 frame rate", 1053, "Button", 0x50010003, 180, 86, 80, 15
+    CONTROL "Simple backgrounds", 1054, "Button", 0x50010003, 180, 71, 80, 15
+END
