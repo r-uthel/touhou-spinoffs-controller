@@ -568,6 +568,21 @@ namespace
             state_.joystick = next.joystick;
             LeaveCriticalSection(&stateLock_);
 
+            LONG buttonMask = 0;
+            for (LONG button = 0; button < 15; ++button)
+            {
+                if (next.joystick.rgbButtons[button] & 0x80)
+                    buttonMask |= (1L << button);
+            }
+            const LONG previousButtonMask =
+                InterlockedExchange(&lastLoggedButtonMask_, buttonMask);
+            if (previousButtonMask != buttonMask)
+            {
+                th075::diag::Writef(
+                    "HID decoded button state changed: mask=0x%04lX",
+                    static_cast<unsigned long>(buttonMask));
+            }
+
             if (InterlockedCompareExchange(&firstReportLogged_, 1, 0) == 0)
                 Trace("first DualSense HID input report decoded successfully");
         }
@@ -637,6 +652,7 @@ namespace
         HidState state_{};
         volatile LONG connected_ = 0;
         volatile LONG firstReportLogged_ = 0;
+        volatile LONG lastLoggedButtonMask_ = -1;
     };
 
     class DualSenseDirectInputDevice final : public IDirectInputDevice8A
@@ -763,7 +779,9 @@ namespace
                 FIELD_OFFSET(DIJOYSTATE, lZ), FIELD_OFFSET(DIJOYSTATE, lRx),
                 FIELD_OFFSET(DIJOYSTATE, lRy), FIELD_OFFSET(DIJOYSTATE, lRz)
             };
-            static constexpr USHORT axisUsages[6] = {0x30, 0x31, 0x33, 0x32, 0x35, 0x34};
+            // Usage metadata follows the actual DIJOYSTATE offsets:
+            // X, Y, Z, Rx, Ry, Rz.
+            static constexpr USHORT axisUsages[6] = {0x30, 0x31, 0x32, 0x33, 0x34, 0x35};
             static constexpr char* axisNames[6] =
             {
                 const_cast<char*>("X Axis"), const_cast<char*>("Y Axis"),
@@ -904,6 +922,22 @@ namespace
             hid_.CopyState(&state);
             ApplyAxisRanges(&state);
             CopyMemory(output, &state, sizeof(state));
+
+            LONG buttonMask = 0;
+            for (LONG button = 0; button < 15; ++button)
+            {
+                if (state.rgbButtons[button] & 0x80)
+                    buttonMask |= (1L << button);
+            }
+            const LONG previousButtonMask =
+                InterlockedExchange(&lastReturnedButtonMask_, buttonMask);
+            if (previousButtonMask != buttonMask)
+            {
+                th075::diag::Writef(
+                    "Synthetic GetDeviceState returned button mask=0x%04lX",
+                    static_cast<unsigned long>(buttonMask));
+            }
+
             if (InterlockedCompareExchange(&firstStateLogged_, 1, 0) == 0)
                 Trace("first DIJOYSTATE read completed successfully");
             return DI_OK;
@@ -1109,6 +1143,7 @@ namespace
 
         volatile LONG references_ = 1;
         volatile LONG firstStateLogged_ = 0;
+        volatile LONG lastReturnedButtonMask_ = -1;
         DualSenseHidSource hid_;
         bool acquired_ = false;
         bool dataFormatSet_ = false;
