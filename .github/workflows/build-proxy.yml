@@ -8,6 +8,7 @@ on:
       - "CMakeLists.txt"
       - ".github/workflows/build-proxy.yml"
       - ".release/**"
+      - "tools/verify_pe.py"
   pull_request:
     paths:
       - "src/proxy/**"
