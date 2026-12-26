@@ -4,7 +4,7 @@ An in-process, game-folder controller compatibility project for Touhou fighting-
 
 The immediate target is an English-patched v1.11 installation and a Sony DualSense controller. The intended result is a drop-in modification loaded with the game, allowing the game itself to read controller input through its existing DirectInput path. No external mapper, keyboard emulation, Steam Input dependency, or separate launcher is intended.
 
-> **Latest development build: v0.2.5 native-slot routing (CI pending).** Fixes the `DIPROP_RANGE` pseudo-GUID crash, replaces the native DualSense entry in-place with the HID-backed device (preserving its enumeration index), corrects axis usage metadata, and logs button transitions only when the state changes.
+> **Latest development build: v0.2.5 native-slot routing (CI verified).** Fixes the `DIPROP_RANGE` pseudo-GUID crash, replaces the native DualSense entry in-place with the HID-backed device (preserving its enumeration index), corrects axis usage metadata, and logs button transitions only when the state changes.
 
 ## Goals
 
