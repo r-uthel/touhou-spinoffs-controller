@@ -68,3 +68,8 @@ EnableDualSenseHID=1
 ```
 
 Remove the line or set it to `0` to bypass the synthetic HID device and use the original DirectInput forwarding path.
+
+
+## v0.2.3 crash investigation
+
+The previous runtime log demonstrates successful INI loading, native enumeration, DualSense HID discovery/open, synthetic device creation, and HID report decoding, followed by an access violation immediately after `CreateDevice`. The v0.2.3 preview logs the first DirectInput methods invoked by TH075 after creating the synthetic device and identifies the faulting module/RVA. Logging is limited to initialization and first-call contract details, not per-frame input state.

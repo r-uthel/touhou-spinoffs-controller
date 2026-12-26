@@ -97,3 +97,16 @@ This build is a diagnostic follow-up to the reported startup crash after v0.2.0-
 - The x86 build compiled and passed PE export/import verification. Runtime behavior with the user's game and controller remains to be retested.
 
 Release publication is being prepared after the CI-verified configuration-path fix.
+
+
+## v0.2.3 DirectInput contract diagnostics — in progress
+
+The latest user log establishes:
+- Configuration resolution now succeeds and both input settings are effectively `1`.
+- Native DirectInput enumeration succeeds with two native game-controller callbacks.
+- Sony VID 054C / PID 0CE6 HID gamepad collection is detected and opened.
+- Synthetic device creation returns `DI_OK`.
+- A first HID input report is decoded.
+- The game then raises an access violation reading address `0x00000004`, immediately after the synthetic `CreateDevice` return. This is a device hand-off / immediate DirectInput contract failure, not a HID detection failure.
+
+The v0.2.3 diagnostic build logs the focused post-creation DirectInput methods and faulting module/RVA. It avoids continuous poll/axis logging.

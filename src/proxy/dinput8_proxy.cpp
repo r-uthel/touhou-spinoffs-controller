@@ -457,6 +457,12 @@ namespace
             return DIENUM_STOP;
 
         ++bridge->devicesSeen;
+        th075::diag::Writef(
+            "EnumDevices native[%lu]: '%s' product='%s' type=0x%08lX guidData1=0x%08lX",
+            static_cast<unsigned long>(bridge->devicesSeen),
+            instance->tszInstanceName, instance->tszProductName,
+            static_cast<unsigned long>(instance->dwDevType),
+            static_cast<unsigned long>(instance->guidInstance.Data1));
         const BOOL result = bridge->callback(instance, bridge->userContext);
         if (result == DIENUM_STOP)
             bridge->stopped = true;
@@ -526,8 +532,10 @@ namespace
 
                 Trace("CreateDevice: creating synthetic DualSense device");
                 const HRESULT syntheticResult = th075::CreateDualSenseDevice(output);
-                th075::diag::Writef("CreateDevice: synthetic device result=0x%08lX",
-                                    static_cast<unsigned long>(syntheticResult));
+                th075::diag::Writef(
+                    "CreateDevice: synthetic result=0x%08lX output=%p object=%p",
+                    static_cast<unsigned long>(syntheticResult),
+                    output, output ? *output : nullptr);
                 return syntheticResult;
             }
 
@@ -607,8 +615,9 @@ namespace
             DIDEVICEINSTANCEA instance{};
             th075::FillDualSenseInstance(&instance);
             const BOOL callbackResult = callback(&instance, context);
-            if (callbackResult == DIENUM_STOP)
-                Trace("DualSense enumeration callback requested stop");
+            th075::diag::Writef(
+                "EnumDevices: synthetic callback returned %s",
+                callbackResult == DIENUM_STOP ? "DIENUM_STOP" : "DIENUM_CONTINUE");
 
             return result;
         }

@@ -96,26 +96,24 @@ jobs:
           retention-days: 30
       # Release marker build: v0.2.1-diagnostics-preview
       - name: Publish preview GitHub Release
-        if: "${{ startsWith(github.event.head_commit.message, 'release: publish v0.2.2-config-path-fix') }}"
+        if: "${{ startsWith(github.event.head_commit.message, 'release: publish v0.2.3-device-contract-preview') }}"
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v0.2.2-config-path-fix
-          name: "Touhou Spinoffs Controller v0.2.2 Configuration Path Fix"
+          tag_name: v0.2.3-device-contract-preview
+          name: "Touhou Spinoffs Controller v0.2.3 DirectInput Contract Preview"
           prerelease: true
           draft: false
           generate_release_notes: false
           body: |
-            ## Configuration-path fix and expanded diagnostics
+            ## Synthetic DirectInput contract diagnostics
 
-            This build resolves `th075_rescaler.ini` relative to the loaded proxy DLL's folder, rather than the process working directory. This ensures the proxy reads the INI beside the game files even when the game is launched through a shortcut, frontend, or another working directory.
+            This x86 preview adds focused logging for the game's immediate post-`CreateDevice` calls: `SetDataFormat`, `SetCooperativeLevel`, `GetCapabilities`, `EnumObjects`, and axis `SetProperty`. It also logs native device names and the exact object/vtable pointer returned for the synthetic device.
 
-            The startup log reports the selected INI path, whether the file exists, the raw `AllowWindowsKey` and `EnableDualSenseHID` strings, their effective numeric values, and the native DirectInput enumeration HRESULT and callback count.
+            The unhandled-exception log now identifies the faulting module path and RVA, in addition to the exception code/address and x86 EIP/ESP/EBP. No per-frame polling or continuous axis telemetry is logged.
 
-            The synthetic DualSense HID device remains disabled by default for startup isolation. Set `[Input] EnableDualSenseHID=1` in the INI beside `dinput8.dll` to opt in.
+            The configuration resolver from v0.2.2 remains in place. The synthetic HID device remains opt-in through `[Input] EnableDualSenseHID=1`.
 
-            The build is CI-verified but is **not yet runtime-verified in the target game**. Controller discovery, input delivery, focus, reconnect, USB/Bluetooth operation, and configuration behavior still need runtime testing.
-
-            Test only in a separate copy of the game folder. Back up the original `dinput8.dll` and keep a rollback copy.
+            The build is CI-verified but remains unverified in the target game until runtime-tested. Use a separate game-folder copy and preserve the known-good v0.2.1 diagnostics configuration.
           files: |
             dist/dinput8.dll
             dist/SHA256SUMS.txt

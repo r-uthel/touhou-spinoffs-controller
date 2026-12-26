@@ -176,6 +176,37 @@ namespace
                     record->ExceptionAddress,
                     static_cast<unsigned long>(record->ExceptionFlags));
 
+                HMODULE faultModule = nullptr;
+                if (GetModuleHandleExW(
+                        GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                        GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                        reinterpret_cast<LPCWSTR>(record->ExceptionAddress),
+                        &faultModule))
+                {
+                    wchar_t modulePath[MAX_PATH]{};
+                    GetModuleFileNameW(faultModule, modulePath, _countof(modulePath));
+                    const ULONG_PTR base =
+                        reinterpret_cast<ULONG_PTR>(faultModule);
+                    const ULONG_PTR address =
+                        reinterpret_cast<ULONG_PTR>(record->ExceptionAddress);
+                    th075::diag::Writef(
+                        "FATAL: fault module=%ls base=0x%p RVA=0x%08lX",
+                        modulePath, faultModule,
+                        static_cast<unsigned long>(address - base));
+                }
+
+                if (pointers && pointers->ContextRecord)
+                {
+#if defined(_M_IX86)
+                    const CONTEXT* context = pointers->ContextRecord;
+                    th075::diag::Writef(
+                        "FATAL: x86 context EIP=0x%08lX ESP=0x%08lX EBP=0x%08lX",
+                        static_cast<unsigned long>(context->Eip),
+                        static_cast<unsigned long>(context->Esp),
+                        static_cast<unsigned long>(context->Ebp));
+#endif
+                }
+
                 if (record->ExceptionCode == EXCEPTION_ACCESS_VIOLATION &&
                     record->NumberParameters >= 2)
                 {
@@ -211,7 +242,7 @@ namespace th075::diag
         if (InterlockedCompareExchange(&g_filterInstalled, 1, 0) == 0)
             g_previousFilter = SetUnhandledExceptionFilter(HandleUnhandledException);
 
-        Writef("=== DirectInput proxy entry; log target=%ls; version=0.2.1-diagnostics-preview ===",
+        Writef("=== DirectInput proxy entry; log target=%ls; version=0.2.3-device-contract-preview ===",
                g_logLocation);
     }
 

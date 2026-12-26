@@ -699,7 +699,10 @@ namespace
         HRESULT STDMETHODCALLTYPE GetCapabilities(LPDIDEVCAPS caps) override
         {
             if (!caps || caps->dwSize < sizeof(DIDEVCAPS))
+            {
+                Trace("GetCapabilities rejected a null or undersized DIDEVCAPS");
                 return DIERR_INVALIDPARAM;
+            }
 
             const DWORD size = caps->dwSize;
             ZeroMemory(caps, sizeof(*caps));
@@ -712,6 +715,13 @@ namespace
             caps->dwPOVs = 1;
             caps->dwFirmwareRevision = 1;
             caps->dwHardwareRevision = 1;
+            th075::diag::Writef(
+                "Synthetic GetCapabilities: size=%lu type=0x%08lX axes=%lu buttons=%lu POVs=%lu",
+                static_cast<unsigned long>(size),
+                static_cast<unsigned long>(caps->dwDevType),
+                static_cast<unsigned long>(caps->dwAxes),
+                static_cast<unsigned long>(caps->dwButtons),
+                static_cast<unsigned long>(caps->dwPOVs));
             return DI_OK;
         }
 
@@ -723,6 +733,7 @@ namespace
                 return DIERR_INVALIDPARAM;
 
             const DWORD requestedType = DIDFT_GETTYPE(flags);
+            DWORD emittedCount = 0;
             const auto emit = [&](DWORD type, DWORD offset, DWORD objectFlags,
                                   USHORT usagePage, USHORT usage,
                                   const char* name) -> BOOL
@@ -742,6 +753,7 @@ namespace
                 object.wUsagePage = usagePage;
                 object.wUsage = usage;
                 lstrcpynA(object.tszName, name, MAX_PATH);
+                ++emittedCount;
                 return callback(&object, context);
             };
 
@@ -799,6 +811,11 @@ namespace
                     return DI_OK;
             }
 
+            th075::diag::Writef(
+                "Synthetic EnumObjects: flags=0x%08lX requestedType=0x%08lX emitted=%lu",
+                static_cast<unsigned long>(flags),
+                static_cast<unsigned long>(requestedType),
+                static_cast<unsigned long>(emittedCount));
             return DI_OK;
         }
 
@@ -830,9 +847,20 @@ namespace
                     return DIERR_OBJECTNOTFOUND;
 
                 axisRanges_[axis] = {range->lMin, range->lMax};
+                th075::diag::Writef(
+                    "Synthetic SetProperty: DIPROP_RANGE how=%lu object=0x%08lX axis=%d range=[%ld,%ld] result=S_OK",
+                    static_cast<unsigned long>(header->dwHow),
+                    static_cast<unsigned long>(header->dwObj),
+                    axis, static_cast<long>(range->lMin),
+                    static_cast<long>(range->lMax));
                 return DI_OK;
             }
 
+            th075::diag::Writef(
+                "Synthetic SetProperty: unsupported property how=%lu object=0x%08lX headerSize=%lu",
+                static_cast<unsigned long>(header->dwHow),
+                static_cast<unsigned long>(header->dwObj),
+                static_cast<unsigned long>(header->dwSize));
             return DIERR_UNSUPPORTED;
         }
 
@@ -887,12 +915,30 @@ namespace
 
         HRESULT STDMETHODCALLTYPE SetDataFormat(LPCDIDATAFORMAT format) override
         {
-            if (!format || format->dwSize < sizeof(DIDATAFORMAT) ||
-                format->dwDataSize != sizeof(DIJOYSTATE))
+            if (!format)
             {
+                Trace("Synthetic SetDataFormat: null format");
                 return DIERR_INVALIDPARAM;
             }
+
+            th075::diag::Writef(
+                "Synthetic SetDataFormat: formatSize=%lu objectSize=%lu flags=0x%08lX dataSize=%lu objectCount=%lu expectedStateSize=%lu",
+                static_cast<unsigned long>(format->dwSize),
+                static_cast<unsigned long>(format->dwObjSize),
+                static_cast<unsigned long>(format->dwFlags),
+                static_cast<unsigned long>(format->dwDataSize),
+                static_cast<unsigned long>(format->dwNumObjs),
+                static_cast<unsigned long>(sizeof(DIJOYSTATE)));
+
+            if (format->dwSize < sizeof(DIDATAFORMAT) ||
+                format->dwDataSize != sizeof(DIJOYSTATE))
+            {
+                Trace("Synthetic SetDataFormat rejected the format dimensions");
+                return DIERR_INVALIDPARAM;
+            }
+
             dataFormatSet_ = true;
+            Trace("Synthetic SetDataFormat succeeded");
             return DI_OK;
         }
 
@@ -901,13 +947,16 @@ namespace
             return DIERR_UNSUPPORTED;
         }
 
-        HRESULT STDMETHODCALLTYPE SetCooperativeLevel(HWND, DWORD flags) override
+        HRESULT STDMETHODCALLTYPE SetCooperativeLevel(HWND window, DWORD flags) override
         {
+            const DWORD requestedFlags = flags;
             if (th075::AllowWindowsKeySetting())
-            {
                 flags &= ~DISCL_NOWINKEY;
-            }
-            (void)flags;
+
+            th075::diag::Writef(
+                "Synthetic SetCooperativeLevel: hwnd=%p requested=0x%08lX effective=0x%08lX",
+                window, static_cast<unsigned long>(requestedFlags),
+                static_cast<unsigned long>(flags));
             return DI_OK;
         }
 
@@ -1123,7 +1172,10 @@ namespace th075
         }
 
         *output = device;
-        Trace("CreateDualSenseDevice succeeded");
+        void* vtable = *reinterpret_cast<void**>(device);
+        th075::diag::Writef(
+            "CreateDualSenseDevice succeeded: object=%p vtable=%p outputSlot=%p",
+            device, vtable, output);
         return DI_OK;
     }
 }
