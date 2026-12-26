@@ -58,3 +58,15 @@ The proxy now exposes a process-local synthetic DirectInput gamepad for the Sony
 6. If input is still absent, launch with `TH075_DINPUT8_TRACE=1` and capture OutputDebugString messages using DebugView or a debugger.
 
 Do not install this over the only copy of the original DLL. Runtime success has not yet been established.
+
+
+## v0.2.1 diagnostics preview
+
+The diagnostics follow-up adds:
+- A log at the Windows Downloads known folder: \`TH075-DInput8.log\` (including redirected Downloads locations).
+- Proxy entry, system DirectInput loading, device enumeration/creation, HID discovery/open/read, acquisition and first successful state-read markers.
+- A chained unhandled-exception filter that records exception code, fault address, access-violation operation/target, and last-error value.
+- \`[Input] EnableDualSenseHID=0\` in \`th075_rescaler.ini\` to bypass the synthetic HID device while preserving system DirectInput forwarding.
+- C++ allocation exceptions in HID enumeration and the HID reader thread are caught and logged rather than escaping those boundaries.
+
+This build is a diagnostic follow-up to the reported startup crash after v0.2.0-preview. Logging helps isolate the failure; it does not prove that the crash has been fixed. Test only in a separate game copy.

@@ -3,6 +3,7 @@
 #define DIRECTINPUT_VERSION 0x0800
 
 #include "dualsense_device.h"
+#include "../diagnostics/logging.h"
 
 #include <windows.h>
 #include <setupapi.h>
@@ -39,14 +40,7 @@ namespace
 
     void Trace(const char* message) noexcept
     {
-        char enabled[8]{};
-        if (GetEnvironmentVariableA("TH075_DINPUT8_TRACE", enabled,
-                                    static_cast<DWORD>(sizeof(enabled))) != 0)
-        {
-            OutputDebugStringA("[TH075-DualSense] ");
-            OutputDebugStringA(message);
-            OutputDebugStringA("\r\n");
-        }
+        th075::diag::Write(message);
     }
 
     bool IsGamepadCollection(HANDLE handle, PHIDP_PREPARSED_DATA* preparsedOut,
@@ -60,7 +54,11 @@ namespace
 
         PHIDP_PREPARSED_DATA preparsed = nullptr;
         if (!HidD_GetPreparsedData(handle, &preparsed))
+        {
+            th075::diag::Writef("HidD_GetPreparsedData failed; error=%lu",
+                                static_cast<unsigned long>(GetLastError()));
             return false;
+        }
 
         HIDP_CAPS caps{};
         const NTSTATUS status = HidP_GetCaps(preparsed, &caps);
@@ -72,6 +70,12 @@ namespace
 
         if (!valid)
         {
+            th075::diag::Writef(
+                "HID collection rejected; HidP_GetCaps status=0x%08lX usagePage=0x%04X usage=0x%04X reportBytes=%u",
+                static_cast<unsigned long>(status),
+                static_cast<unsigned>(caps.UsagePage),
+                static_cast<unsigned>(caps.Usage),
+                static_cast<unsigned>(caps.InputReportByteLength));
             HidD_FreePreparsedData(preparsed);
             return false;
         }
@@ -83,80 +87,107 @@ namespace
 
     bool FindDualSensePath(std::wstring& pathOut) noexcept
     {
-        pathOut.clear();
-
-        GUID hidGuid{};
-        HidD_GetHidGuid(&hidGuid);
-
-        HDEVINFO devices = SetupDiGetClassDevsW(
-            &hidGuid, nullptr, nullptr, DIGCF_PRESENT | DIGCF_DEVICEINTERFACE);
-        if (devices == INVALID_HANDLE_VALUE)
-            return false;
-
-        bool found = false;
-        for (DWORD index = 0; !found; ++index)
+        HDEVINFO devices = INVALID_HANDLE_VALUE;
+        try
         {
-            SP_DEVICE_INTERFACE_DATA interfaceData{};
-            interfaceData.cbSize = sizeof(interfaceData);
+            pathOut.clear();
 
-            if (!SetupDiEnumDeviceInterfaces(
-                    devices, nullptr, &hidGuid, index, &interfaceData))
+            GUID hidGuid{};
+            HidD_GetHidGuid(&hidGuid);
+
+            devices = SetupDiGetClassDevsW(
+                &hidGuid, nullptr, nullptr, DIGCF_PRESENT | DIGCF_DEVICEINTERFACE);
+            if (devices == INVALID_HANDLE_VALUE)
             {
-                if (GetLastError() == ERROR_NO_MORE_ITEMS)
-                    break;
-                continue;
+                th075::diag::Writef("SetupDiGetClassDevsW failed; error=%lu",
+                                    static_cast<unsigned long>(GetLastError()));
+                return false;
             }
 
-            DWORD required = 0;
-            SetupDiGetDeviceInterfaceDetailW(
-                devices, &interfaceData, nullptr, 0, &required, nullptr);
-            if (required < sizeof(SP_DEVICE_INTERFACE_DETAIL_DATA_W))
-                continue;
-
-            std::vector<BYTE> storage(required);
-            auto* detail =
-                reinterpret_cast<SP_DEVICE_INTERFACE_DETAIL_DATA_W*>(storage.data());
-            detail->cbSize = sizeof(SP_DEVICE_INTERFACE_DETAIL_DATA_W);
-
-            if (!SetupDiGetDeviceInterfaceDetailW(
-                    devices, &interfaceData, detail, required, nullptr, nullptr))
+            bool found = false;
+            for (DWORD index = 0; !found; ++index)
             {
-                continue;
+                SP_DEVICE_INTERFACE_DATA interfaceData{};
+                interfaceData.cbSize = sizeof(interfaceData);
+
+                if (!SetupDiEnumDeviceInterfaces(
+                        devices, nullptr, &hidGuid, index, &interfaceData))
+                {
+                    const DWORD error = GetLastError();
+                    if (error == ERROR_NO_MORE_ITEMS)
+                        break;
+                    th075::diag::Writef("SetupDiEnumDeviceInterfaces index=%lu failed; error=%lu",
+                                        static_cast<unsigned long>(index),
+                                        static_cast<unsigned long>(error));
+                    continue;
+                }
+
+                DWORD required = 0;
+                SetupDiGetDeviceInterfaceDetailW(
+                    devices, &interfaceData, nullptr, 0, &required, nullptr);
+                if (required < sizeof(SP_DEVICE_INTERFACE_DETAIL_DATA_W))
+                    continue;
+
+                std::vector<BYTE> storage(required);
+                auto* detail =
+                    reinterpret_cast<SP_DEVICE_INTERFACE_DETAIL_DATA_W*>(storage.data());
+                detail->cbSize = sizeof(SP_DEVICE_INTERFACE_DETAIL_DATA_W);
+
+                if (!SetupDiGetDeviceInterfaceDetailW(
+                        devices, &interfaceData, detail, required, nullptr, nullptr))
+                {
+                    th075::diag::Writef("SetupDiGetDeviceInterfaceDetailW failed; error=%lu",
+                                        static_cast<unsigned long>(GetLastError()));
+                    continue;
+                }
+
+                HANDLE probe = CreateFileW(
+                    detail->DevicePath, GENERIC_READ,
+                    FILE_SHARE_READ | FILE_SHARE_WRITE,
+                    nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+                if (probe == INVALID_HANDLE_VALUE)
+                    continue;
+
+                HIDD_ATTRIBUTES attributes{};
+                attributes.Size = sizeof(attributes);
+
+                bool matches = HidD_GetAttributes(probe, &attributes) &&
+                    attributes.VendorID == kSonyVendorId &&
+                    attributes.ProductID == kDualSenseProductId;
+
+                if (matches)
+                {
+                    PHIDP_PREPARSED_DATA preparsed = nullptr;
+                    HIDP_CAPS caps{};
+                    matches = IsGamepadCollection(probe, &preparsed, &caps);
+                    if (preparsed)
+                        HidD_FreePreparsedData(preparsed);
+                }
+
+                CloseHandle(probe);
+
+                if (matches)
+                {
+                    pathOut = detail->DevicePath;
+                    found = true;
+                }
             }
 
-            HANDLE probe = CreateFileW(
-                detail->DevicePath, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE,
-                nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
-            if (probe == INVALID_HANDLE_VALUE)
-                continue;
+            SetupDiDestroyDeviceInfoList(devices);
+            devices = INVALID_HANDLE_VALUE;
 
-            HIDD_ATTRIBUTES attributes{};
-            attributes.Size = sizeof(attributes);
-
-            bool matches = HidD_GetAttributes(probe, &attributes) &&
-                attributes.VendorID == kSonyVendorId &&
-                attributes.ProductID == kDualSenseProductId;
-
-            if (matches)
-            {
-                PHIDP_PREPARSED_DATA preparsed = nullptr;
-                HIDP_CAPS caps{};
-                matches = IsGamepadCollection(probe, &preparsed, &caps);
-                if (preparsed)
-                    HidD_FreePreparsedData(preparsed);
-            }
-
-            CloseHandle(probe);
-
-            if (matches)
-            {
-                pathOut = detail->DevicePath;
-                found = true;
-            }
+            Trace(found
+                ? "DualSense HID gamepad collection detected (VID 054C / PID 0CE6)"
+                : "No matching DualSense HID gamepad collection was found");
+            return found;
         }
-
-        SetupDiDestroyDeviceInfoList(devices);
-        return found;
+        catch (...)
+        {
+            if (devices != INVALID_HANDLE_VALUE)
+                SetupDiDestroyDeviceInfoList(devices);
+            Trace("HID device enumeration caught an allocation or C++ exception");
+            return false;
+        }
     }
 
     LONG ClampLong(LONG value, LONG low, LONG high) noexcept
@@ -244,6 +275,7 @@ namespace
             if (device_ != INVALID_HANDLE_VALUE)
                 return true;
 
+            Trace("opening the selected Sony DualSense HID collection");
             std::wstring path;
             if (!FindDualSensePath(path))
             {
@@ -257,7 +289,8 @@ namespace
                 nullptr);
             if (device_ == INVALID_HANDLE_VALUE)
             {
-                Trace("opening the DualSense HID collection for input failed");
+                th075::diag::Writef("CreateFileW(DualSense HID input) failed; error=%lu",
+                                    static_cast<unsigned long>(GetLastError()));
                 return false;
             }
 
@@ -277,7 +310,8 @@ namespace
             readEvent_ = CreateEventW(nullptr, TRUE, FALSE, nullptr);
             if (!stopEvent_ || !readEvent_)
             {
-                Trace("creating HID reader events failed");
+                th075::diag::Writef("CreateEventW for HID reader failed; error=%lu",
+                                    static_cast<unsigned long>(GetLastError()));
                 Close();
                 return false;
             }
@@ -286,7 +320,8 @@ namespace
             readerThread_ = CreateThread(nullptr, 0, ReaderThread, this, 0, nullptr);
             if (!readerThread_)
             {
-                Trace("creating the HID reader thread failed");
+                th075::diag::Writef("CreateThread for HID reader failed; error=%lu",
+                                    static_cast<unsigned long>(GetLastError()));
                 Close();
                 return false;
             }
@@ -356,7 +391,15 @@ namespace
         static DWORD WINAPI ReaderThread(void* context) noexcept
         {
             auto* self = static_cast<DualSenseHidSource*>(context);
-            self->ReadLoop();
+            try
+            {
+                self->ReadLoop();
+            }
+            catch (...)
+            {
+                Trace("HID reader thread caught an allocation or C++ exception");
+                InterlockedExchange(&self->connected_, 0);
+            }
             return 0;
         }
 
@@ -389,7 +432,7 @@ namespace
             }
         }
 
-        void DecodeReport(const BYTE* report, ULONG reportLength) noexcept
+        void DecodeReport(const BYTE* report, ULONG reportLength)
         {
             if (!report || reportLength < 2 || !preparsed_)
                 return;
@@ -504,9 +547,12 @@ namespace
             EnterCriticalSection(&stateLock_);
             state_.joystick = next.joystick;
             LeaveCriticalSection(&stateLock_);
+
+            if (InterlockedCompareExchange(&firstReportLogged_, 1, 0) == 0)
+                Trace("first DualSense HID input report decoded successfully");
         }
 
-        void ReadLoop() noexcept
+        void ReadLoop()
         {
             std::vector<BYTE> report(caps_.InputReportByteLength);
             OVERLAPPED overlapped{};
@@ -525,7 +571,8 @@ namespace
                     const DWORD error = GetLastError();
                     if (error != ERROR_IO_PENDING)
                     {
-                        Trace("DualSense HID ReadFile failed; device is no longer available");
+                        th075::diag::Writef("DualSense HID ReadFile failed; error=%lu",
+                                            static_cast<unsigned long>(error));
                         InterlockedExchange(&connected_, 0);
                         break;
                     }
@@ -544,7 +591,10 @@ namespace
                     if (waitResult != WAIT_OBJECT_0 + 1 ||
                         !GetOverlappedResult(device_, &overlapped, &bytesRead, FALSE))
                     {
-                        Trace("DualSense HID overlapped read failed");
+                        th075::diag::Writef(
+                            "DualSense HID overlapped read failed; waitResult=0x%08lX error=%lu",
+                            static_cast<unsigned long>(waitResult),
+                            static_cast<unsigned long>(GetLastError()));
                         InterlockedExchange(&connected_, 0);
                         break;
                     }
@@ -566,6 +616,7 @@ namespace
         CRITICAL_SECTION stateLock_{};
         HidState state_{};
         volatile LONG connected_ = 0;
+        volatile LONG firstReportLogged_ = 0;
     };
 
     class DualSenseDirectInputDevice final : public IDirectInputDevice8A
@@ -582,7 +633,11 @@ namespace
 
         HRESULT Initialize() noexcept
         {
-            return hid_.Open() ? DI_OK : DIERR_NOTFOUND;
+            Trace("initializing synthetic DirectInput device");
+            const HRESULT result = hid_.Open() ? DI_OK : DIERR_NOTFOUND;
+            th075::diag::Writef("synthetic device initialization result=0x%08lX",
+                                static_cast<unsigned long>(result));
+            return result;
         }
 
         HRESULT STDMETHODCALLTYPE QueryInterface(REFIID iid, void** object) override
@@ -764,8 +819,12 @@ namespace
         HRESULT STDMETHODCALLTYPE Acquire() override
         {
             if (!hid_.IsConnected())
+            {
+                Trace("Acquire failed: HID device is disconnected");
                 return DIERR_INPUTLOST;
+            }
             acquired_ = true;
+            Trace("synthetic DirectInput device acquired");
             return DI_OK;
         }
 
@@ -780,7 +839,10 @@ namespace
             if (!output || bytes != sizeof(DIJOYSTATE))
                 return DIERR_INVALIDPARAM;
             if (!dataFormatSet_)
+            {
+                Trace("GetDeviceState failed: SetDataFormat has not succeeded");
                 return DIERR_NOTINITIALIZED;
+            }
             if (!acquired_)
                 return DIERR_NOTACQUIRED;
             if (!hid_.IsConnected())
@@ -790,6 +852,8 @@ namespace
             hid_.CopyState(&state);
             ApplyAxisRanges(&state);
             CopyMemory(output, &state, sizeof(state));
+            if (InterlockedCompareExchange(&firstStateLogged_, 1, 0) == 0)
+                Trace("first DIJOYSTATE read completed successfully");
             return DI_OK;
         }
 
@@ -972,6 +1036,7 @@ namespace
         }
 
         volatile LONG references_ = 1;
+        volatile LONG firstStateLogged_ = 0;
         DualSenseHidSource hid_;
         bool acquired_ = false;
         bool dataFormatSet_ = false;
@@ -1021,18 +1086,25 @@ namespace th075
             return E_POINTER;
         *output = nullptr;
 
+        Trace("CreateDualSenseDevice requested");
         auto* device = new (std::nothrow) DualSenseDirectInputDevice();
         if (!device)
+        {
+            Trace("CreateDualSenseDevice failed: out of memory");
             return E_OUTOFMEMORY;
+        }
 
         const HRESULT result = device->Initialize();
         if (FAILED(result))
         {
+            th075::diag::Writef("CreateDualSenseDevice initialization failed; hr=0x%08lX",
+                                static_cast<unsigned long>(result));
             device->Release();
             return result;
         }
 
         *output = device;
+        Trace("CreateDualSenseDevice succeeded");
         return DI_OK;
     }
 }

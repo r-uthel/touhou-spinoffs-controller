@@ -14,6 +14,7 @@ add_library(dinput8 SHARED
     src/proxy/dinput8_proxy.cpp
     src/proxy/dinput8_proxy.def
     src/directinput/dualsense_device.cpp
+    src/diagnostics/logging.cpp
 )
 
 target_compile_features(dinput8 PRIVATE cxx_std_17)
@@ -39,4 +40,4 @@ if(MSVC)
 endif()
 
 # Windows HID discovery and input-report parsing for the in-process DualSense device.
-target_link_libraries(dinput8 PRIVATE hid setupapi)
+target_link_libraries(dinput8 PRIVATE hid setupapi shell32 ole32)

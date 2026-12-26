@@ -4,7 +4,7 @@ An in-process, game-folder controller compatibility project for Touhou fighting-
 
 The immediate target is an English-patched v1.11 installation and a Sony DualSense controller. The intended result is a drop-in modification loaded with the game, allowing the game itself to read controller input through its existing DirectInput path. No external mapper, keyboard emulation, Steam Input dependency, or separate launcher is intended.
 
-> **Status: [v0.2.0-preview published](https://github.com/r-uthel/touhou-spinoffs-controller/releases/tag/v0.2.0-preview).** The x86 proxy now includes an in-process HID-backed DirectInput gamepad for Sony DualSense VID 054C / PID 0CE6. CI compilation and PE checks pass, but the new device has not yet been tested inside TH075. Runtime device selection and actual game input still need validation.
+> **Latest preview: v0.2.1 diagnostics follow-up.** This build writes `TH075-DInput8.log` to the Windows Downloads folder, records unhandled exception details, and adds the `[Input] EnableDualSenseHID=0` bypass for testing the original DirectInput path. The HID implementation and startup stability still require runtime validation in TH075.
 
 ## Goals
 
@@ -55,3 +55,16 @@ No project license has been selected. Third-party code must not be copied into t
 ## Reference project
 
 The TH075 v1.11 reconstruction used for input-path research is [N0zoM1z0/th075](https://github.com/N0zoM1z0/th075), pinned to commit `cb940134723f677f1f398df3e5a35a1251c9c667`. Its source files are referenced, not vendored.
+
+
+## Startup diagnostics
+
+The diagnostics build writes \`TH075-DInput8.log\` to the Windows Downloads known folder. If Downloads is redirected, the log follows that location. It records the proxy entry point, DirectInput forwarding, DualSense HID discovery/open/read, device acquisition, and the first successful state read. Unhandled exceptions include their code and fault address.
+
+To bypass the synthetic device while preserving the original DirectInput forwarding, add this line under the existing \`[Input]\` section of \`th075_rescaler.ini\`:
+
+\`\`\`ini
+EnableDualSenseHID=0
+\`\`\`
+
+Remove the line or set it to \`1\` to re-enable the HID device.

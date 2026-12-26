@@ -7,6 +7,7 @@
 #include <new>
 
 #include "../directinput/dualsense_device.h"
+#include "../diagnostics/logging.h"
 
 namespace
 {
@@ -40,39 +41,34 @@ namespace
                IsEqualIID(iid, kIidDirectInputDevice8A);
     }
 
-    bool TraceEnabled() noexcept
-    {
-        char value[8] = {};
-        return GetEnvironmentVariableA("TH075_DINPUT8_TRACE", value,
-                                        static_cast<DWORD>(sizeof(value))) > 0;
-    }
-
     void Trace(const char* message) noexcept
     {
-        if (TraceEnabled())
-        {
-            OutputDebugStringA("[TH075-DInput8] ");
-            OutputDebugStringA(message);
-            OutputDebugStringA("\r\n");
-        }
+        th075::diag::Write(message);
     }
 
     bool AllowWindowsKey() noexcept
     {
-        // TH075 sets its working directory to the executable directory.
-        // Re-read the small INI value on each cooperative-level request so
-        // changing the setting does not require rebuilding this proxy.
         return GetPrivateProfileIntA("Input", "AllowWindowsKey", 0,
+                                     "th075_rescaler.ini") != 0;
+    }
+
+    bool DualSenseHidEnabled() noexcept
+    {
+        // Set EnableDualSenseHID=0 to bypass the synthetic device and run the
+        // original DirectInput path while collecting startup diagnostics.
+        return GetPrivateProfileIntA("Input", "EnableDualSenseHID", 1,
                                      "th075_rescaler.ini") != 0;
     }
 
     BOOL CALLBACK LoadSystemDirectInput(PINIT_ONCE, PVOID, PVOID*) noexcept
     {
+        Trace("initializing system DirectInput forwarding");
         wchar_t systemDirectory[MAX_PATH] = {};
         const UINT length = GetSystemDirectoryW(systemDirectory, MAX_PATH);
         if (length == 0 || length >= MAX_PATH)
         {
-            Trace("GetSystemDirectoryW failed");
+            th075::diag::Writef("GetSystemDirectoryW failed; error=%lu",
+                                static_cast<unsigned long>(GetLastError()));
             return TRUE;
         }
 
@@ -91,16 +87,20 @@ namespace
         g_systemDInputModule = LoadLibraryW(systemDirectory);
         if (!g_systemDInputModule)
         {
-            Trace("failed to load the system dinput8.dll");
+            th075::diag::Writef("LoadLibraryW(system dinput8.dll) failed; error=%lu",
+                                static_cast<unsigned long>(GetLastError()));
             return TRUE;
         }
+
+        Trace("system dinput8.dll loaded successfully");
 
         g_realDirectInput8Create = reinterpret_cast<DirectInput8CreateFn>(
             GetProcAddress(g_systemDInputModule, "DirectInput8Create"));
 
         if (!g_realDirectInput8Create)
         {
-            Trace("system dinput8.dll does not export DirectInput8Create");
+            th075::diag::Writef("system dinput8.dll lacks DirectInput8Create; error=%lu",
+                                static_cast<unsigned long>(GetLastError()));
             FreeLibrary(g_systemDInputModule);
             g_systemDInputModule = nullptr;
         }
@@ -422,7 +422,19 @@ namespace
             *output = nullptr;
 
             if (!outer && IsEqualGUID(device, th075::DualSenseInstanceGuid()))
-                return th075::CreateDualSenseDevice(output);
+            {
+                if (!DualSenseHidEnabled())
+                {
+                    Trace("CreateDevice: synthetic DualSense is disabled by EnableDualSenseHID=0");
+                    return DIERR_NOTFOUND;
+                }
+
+                Trace("CreateDevice: creating synthetic DualSense device");
+                const HRESULT syntheticResult = th075::CreateDualSenseDevice(output);
+                th075::diag::Writef("CreateDevice: synthetic device result=0x%08lX",
+                                    static_cast<unsigned long>(syntheticResult));
+                return syntheticResult;
+            }
 
             IDirectInputDevice8A* realDevice = nullptr;
             const HRESULT result = real_->CreateDevice(device, &realDevice, outer);
@@ -473,9 +485,19 @@ namespace
                 return result;
             }
 
-            if (!th075::IsDualSenseConnected())
+            if (!DualSenseHidEnabled())
+            {
+                Trace("EnumDevices: synthetic DualSense is disabled by EnableDualSenseHID=0");
                 return result;
+            }
 
+            if (!th075::IsDualSenseConnected())
+            {
+                Trace("EnumDevices: no supported DualSense HID collection found");
+                return result;
+            }
+
+            Trace("EnumDevices: exposing synthetic Sony DualSense device");
             DIDEVICEINSTANCEA instance{};
             th075::FillDualSenseInstance(&instance);
             const BOOL callbackResult = callback(&instance, context);
@@ -488,7 +510,14 @@ namespace
         HRESULT STDMETHODCALLTYPE GetDeviceStatus(REFGUID instance) override
         {
             if (IsEqualGUID(instance, th075::DualSenseInstanceGuid()))
-                return th075::IsDualSenseConnected() ? DI_OK : DIERR_NOTFOUND;
+            {
+                if (!DualSenseHidEnabled())
+                    return DIERR_NOTFOUND;
+                const bool connected = th075::IsDualSenseConnected();
+                Trace(connected ? "GetDeviceStatus: synthetic DualSense is connected"
+                                : "GetDeviceStatus: synthetic DualSense is not connected");
+                return connected ? DI_OK : DIERR_NOTFOUND;
+            }
             return real_->GetDeviceStatus(instance);
         }
 
@@ -509,9 +538,10 @@ namespace
                 (lstrcmpiA(name, "Sony DualSense") == 0 ||
                  lstrcmpiA(name, "Sony DualSense (HID)") == 0))
             {
-                if (!th075::IsDualSenseConnected())
+                if (!DualSenseHidEnabled() || !th075::IsDualSenseConnected())
                     return DIERR_NOTFOUND;
                 *instance = th075::DualSenseInstanceGuid();
+                Trace("FindDevice: resolved Sony DualSense synthetic instance");
                 return DI_OK;
             }
             return real_->FindDevice(classGuid, name, instance);
@@ -548,19 +578,33 @@ extern "C" HRESULT WINAPI DirectInput8Create(
     LPVOID* output,
     LPUNKNOWN outer)
 {
+    th075::diag::Initialize();
+    th075::diag::Writef("DirectInput8Create called; version=0x%08lX output=%p outer=%p",
+                        static_cast<unsigned long>(version), output, outer);
+
     if (!output)
+    {
+        Trace("DirectInput8Create rejected a null output pointer");
         return E_POINTER;
+    }
 
     *output = nullptr;
 
     DirectInput8CreateFn realCreate = nullptr;
     const HRESULT loadResult = GetRealDirectInput8Create(&realCreate);
     if (FAILED(loadResult))
+    {
+        th075::diag::Writef("DirectInput8Create could not load system implementation; hr=0x%08lX",
+                            static_cast<unsigned long>(loadResult));
         return loadResult;
+    }
 
     LPVOID realInterface = nullptr;
     const HRESULT result = realCreate(
         instance, version, interfaceId, &realInterface, outer);
+
+    th075::diag::Writef("system DirectInput8Create returned hr=0x%08lX interface=%p",
+                        static_cast<unsigned long>(result), realInterface);
 
     if (FAILED(result) || !realInterface)
     {
