@@ -37,23 +37,8 @@ jobs:
           $dll = "build/Release/dinput8.dll"
           if (!(Test-Path $dll)) { throw "Expected proxy not found: $dll" }
 
-          $headers = & dumpbin /headers $dll
-          $headers | Out-File build/pe-headers.txt -Encoding utf8
-          if (($headers -join "`n") -notmatch "14C machine") {
-            throw "Output is not a 32-bit x86 PE."
-          }
-
-          $exports = & dumpbin /exports $dll
-          $exports | Out-File build/exports.txt -Encoding utf8
-          if (($exports -join "`n") -notmatch "1\s+0+.*DirectInput8Create") {
-            throw "DirectInput8Create ordinal 1 was not found in the export table."
-          }
-
-          $deps = & dumpbin /dependents $dll
-          $deps | Out-File build/dependents.txt -Encoding utf8
-          if (($deps -join "`n") -match "VCRUNTIME140\.dll|MSVCP140\.dll") {
-            throw "The proxy unexpectedly depends on a separately-installed VC runtime DLL."
-          }
+          python tools/verify_pe.py $dll --expect-arch x86 --export DirectInput8Create --ordinal 1 --forbid-import VCRUNTIME140.dll --forbid-import MSVCP140.dll
+          if ($LASTEXITCODE -ne 0) { throw "PE verification failed." }
 
           $hash = (Get-FileHash -Algorithm SHA256 $dll).Hash
           "SHA256  $hash  dinput8.dll" | Out-File build/SHA256SUMS.txt -Encoding ascii
