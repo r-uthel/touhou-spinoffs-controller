@@ -487,6 +487,8 @@ namespace
 
         HRESULT STDMETHODCALLTYPE GetDeviceStatus(REFGUID instance) override
         {
+            if (IsEqualGUID(instance, th075::DualSenseInstanceGuid()))
+                return th075::IsDualSenseConnected() ? DI_OK : DIERR_NOTATTACHED;
             return real_->GetDeviceStatus(instance);
         }
 
@@ -503,6 +505,15 @@ namespace
         HRESULT STDMETHODCALLTYPE FindDevice(
             REFGUID classGuid, LPCSTR name, LPGUID instance) override
         {
+            if (name && instance &&
+                (lstrcmpiA(name, "Sony DualSense") == 0 ||
+                 lstrcmpiA(name, "Sony DualSense (HID)") == 0))
+            {
+                if (!th075::IsDualSenseConnected())
+                    return DIERR_NOTFOUND;
+                *instance = th075::DualSenseInstanceGuid();
+                return DI_OK;
+            }
             return real_->FindDevice(classGuid, name, instance);
         }
 

@@ -630,8 +630,8 @@ namespace
             ZeroMemory(caps, sizeof(*caps));
             caps->dwSize = size;
             caps->dwFlags = DIDC_ATTACHED;
-            caps->dwDevType = DI8DEVTYPE_JOYSTICK |
-                (DI8DEVTYPEJOYSTICK_GAMEPAD << 8);
+            caps->dwDevType = DI8DEVTYPE_GAMEPAD |
+                (DI8DEVTYPEGAMEPAD_STANDARD << 8);
             caps->dwAxes = 6;
             caps->dwButtons = 15;
             caps->dwPOVs = 1;
@@ -1006,9 +1006,9 @@ namespace th075
         instance->dwSize = sizeof(*instance);
         instance->guidInstance = kDualSenseInstance;
         instance->guidProduct = kDualSenseProduct;
-        instance->dwDevType = DI8DEVTYPE_JOYSTICK |
-            (DI8DEVTYPEJOYSTICK_GAMEPAD << 8);
-        instance->guidFFDriver = GUID_NULL;
+        instance->dwDevType = DI8DEVTYPE_GAMEPAD |
+            (DI8DEVTYPEGAMEPAD_STANDARD << 8);
+        instance->guidFFDriver = {};
         lstrcpynA(instance->tszInstanceName, "Sony DualSense (HID)", MAX_PATH);
         lstrcpynA(instance->tszProductName, "Sony DualSense", MAX_PATH);
         instance->wUsagePage = kUsagePageGenericDesktop;
