@@ -488,7 +488,7 @@ namespace
         HRESULT STDMETHODCALLTYPE GetDeviceStatus(REFGUID instance) override
         {
             if (IsEqualGUID(instance, th075::DualSenseInstanceGuid()))
-                return th075::IsDualSenseConnected() ? DI_OK : DIERR_NOTATTACHED;
+                return th075::IsDualSenseConnected() ? DI_OK : DIERR_NOTFOUND;
             return real_->GetDeviceStatus(instance);
         }
 
