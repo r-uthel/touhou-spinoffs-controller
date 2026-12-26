@@ -375,16 +375,16 @@ namespace
 
         void SetAxisValue(USHORT usage, LONG value, DIJOYSTATE* state) noexcept
         {
-            // DualSense HID usages: X/Y = left stick, Z/Rz = right stick,
-            // Rx/Ry = L2/R2 analog triggers.
+            // Generic Desktop HID usages: X/Y are the left stick, Rx/Ry
+            // are the right stick, and Z/Rz are the analog triggers.
             switch (usage)
             {
             case HID_USAGE_GENERIC_X:  state->lX = value; break;
             case HID_USAGE_GENERIC_Y:  state->lY = value; break;
-            case HID_USAGE_GENERIC_RX: state->lZ = value; break;
-            case HID_USAGE_GENERIC_RY: state->lRz = value; break;
-            case HID_USAGE_GENERIC_Z:  state->lRx = value; break;
-            case HID_USAGE_GENERIC_RZ: state->lRy = value; break;
+            case HID_USAGE_GENERIC_Z:  state->lZ = value; break;
+            case HID_USAGE_GENERIC_RX: state->lRx = value; break;
+            case HID_USAGE_GENERIC_RY: state->lRy = value; break;
+            case HID_USAGE_GENERIC_RZ: state->lRz = value; break;
             default: break;
             }
         }
