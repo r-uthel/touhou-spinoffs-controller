@@ -25,7 +25,7 @@ The immediate target is an English-patched v1.11 installation and a Sony DualSen
 - DualSense USB identity: VID `054C`, PID `0CE6`.
 - The installed game-folder `DINPUT8.dll` proxy is loaded in the actual game process. The system DirectInput DLL is also loaded.
 - Reconstructed game input enumerates `DI8DEVCLASS_GAMECTRL`, requests `c_dfDIJoystick`, polls, and reads `DIJOYSTATE`.
-- TH075's built-in defaults set each player's signed `InputBindingKeys.device` field to `-1`, which selects keyboard input. Joystick input is read only when that field is nonnegative. The game's `config_e.exe` utility is used to choose a controller and save its button bindings.
+- TH075's built-in defaults set each player's signed `InputBindingKeys.device` field to `-1`, which selects keyboard input. Joystick input is read only when that field is nonnegative. Static analysis of `config_e.exe` found no explicit controller selector or DualSense-specific page, but it does enumerate attached DirectInput game controllers and auto-capture joystick axes/buttons while a binding field is being edited; captured bindings store the enumerated device index. This path still needs runtime verification with the HID proxy.
 
 ## Build
 
@@ -40,11 +40,11 @@ The Windows x86 workflow builds `dinput8.dll` from the proxy and HID-backed Dire
 - Maps left/right sticks, analog triggers, D-pad hat, face buttons, shoulder buttons, Create, Options, stick clicks, PS, touchpad and mute into `DIJOYSTATE`.
 - Preserves the proxy's observed `AllowWindowsKey` handling.
 
-The implementation still needs runtime verification of the decoded button masks and in-game bindings. TH075 defaults to keyboard (`device=-1`); the controller must be selected and mapped in `config_e.exe` before the game reads joystick state. The preview does not provide force feedback or buffered DirectInput event data.
+The implementation still needs runtime verification of the decoded button masks and in-game bindings. TH075 defaults to keyboard (`device=-1`). The original `config_e.exe` has no visible controller picker; its static code instead suggests generic automatic DirectInput capture when the user edits a binding and presses a controller button or moves an axis. The preview does not provide force feedback or buffered DirectInput event data.
 
 The published v0.2.0-preview DLL SHA-256 is `7B81B994861E3371E38B5E3F017A6070E231AD534486E6C06C671EEC86CEEC71`. Download it from the [GitHub release](https://github.com/r-uthel/touhou-spinoffs-controller/releases/tag/v0.2.0-preview).
 
-See [docs/RECREATION_NOTES.md](docs/RECREATION_NOTES.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), and [docs/UPLOAD_CHECKLIST.md](docs/UPLOAD_CHECKLIST.md).
+See [docs/RECREATION_NOTES.md](docs/RECREATION_NOTES.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/UPLOAD_CHECKLIST.md](docs/UPLOAD_CHECKLIST.md), and the [static analysis of `config_e.exe`](docs/CONFIG_E_REVERSE_ENGINEERING.md) with its [dialog control layout](docs/config_e_dialog_layout.csv).
 
 ## Safety and asset policy
 
@@ -74,5 +74,5 @@ Remove the line or set it to `0` to bypass the synthetic HID device and use the 
 
 - The v0.2.3 crash was caused by calling `IsEqualGUID` on `DIPROP_RANGE`. DirectInput property identifiers are encoded pseudo-GUID pointer values; `IsEqualGUID` dereferenced the encoded address `0x4`. The implementation now compares the property identifier address directly, and the user's next log confirmed all six `DIPROP_RANGE` calls completed.
 - TH075 enumerates every game-controller entry in order and stores joystick states by numeric device index. Before v0.2.5, the native DualSense was passed through and the synthetic DualSense was appended as an additional device. The new build substitutes the synthetic device at the native DualSense's original position.
-- TH075's default configuration sets `device=-1`, so the game reads keyboard state rather than joystick state until the controller is selected in `config_e.exe` and saved in `config.ini`.
+- TH075's default configuration sets `device=-1`, so the game reads keyboard state rather than joystick state until a nonnegative controller index is written into the player's binding record in `config.ini`. The original `config_e.exe` has no explicit selector; its DirectInput capture path appears to store an active controller index and button/axis binding when a blank field is edited. See [the static analysis](docs/CONFIG_E_REVERSE_ENGINEERING.md).
 - Button state transition logs are event-only: the HID-decoded mask and the mask returned by `GetDeviceState` are logged only when they change; there is no per-frame telemetry.
