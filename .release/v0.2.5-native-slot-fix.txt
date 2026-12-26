@@ -1,0 +1,3 @@
+Release marker for v0.2.5-native-slot-fix.
+
+This release contains the in-place native DualSense slot replacement, event-only HID button-state diagnostics, the corrected axis usage ordering, and the DIPROP_RANGE pseudo-GUID crash fix.
