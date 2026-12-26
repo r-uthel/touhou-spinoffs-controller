@@ -4,7 +4,7 @@ An in-process, game-folder controller compatibility project for Touhou fighting-
 
 The immediate target is an English-patched v1.11 installation and a Sony DualSense controller. The intended result is a drop-in modification loaded with the game, allowing the game itself to read controller input through its existing DirectInput path. No external mapper, keyboard emulation, Steam Input dependency, or separate launcher is intended.
 
-> **Latest preview: v0.2.3 DirectInput contract diagnostics (CI verified).** Includes the v0.2.2 configuration resolver and focused logging for TH075's first post-`CreateDevice` operations, plus the faulting module/RVA for unhandled exceptions. It is not yet a confirmed crash fix; use the release to collect the exact failing call.
+> **Latest development build: v0.2.5 native-slot routing (CI pending).** Fixes the `DIPROP_RANGE` pseudo-GUID crash, replaces the native DualSense entry in-place with the HID-backed device (preserving its enumeration index), corrects axis usage metadata, and logs button transitions only when the state changes.
 
 ## Goals
 
@@ -25,7 +25,7 @@ The immediate target is an English-patched v1.11 installation and a Sony DualSen
 - DualSense USB identity: VID `054C`, PID `0CE6`.
 - The installed game-folder `DINPUT8.dll` proxy is loaded in the actual game process. The system DirectInput DLL is also loaded.
 - Reconstructed game input enumerates `DI8DEVCLASS_GAMECTRL`, requests `c_dfDIJoystick`, polls, and reads `DIJOYSTATE`.
-- Both player configuration records begin with `0xFF` in the signed device field. Its operational meaning remains unverified.
+- TH075's built-in defaults set each player's signed `InputBindingKeys.device` field to `-1`, which selects keyboard input. Joystick input is read only when that field is nonnegative. The game's `config_e.exe` utility is used to choose a controller and save its button bindings.
 
 ## Build
 
@@ -34,13 +34,13 @@ The Windows x86 workflow builds `dinput8.dll` from the proxy and HID-backed Dire
 ## Current DualSense implementation
 
 - Detects the Sony DualSense HID gamepad collection by VID 054C / PID 0CE6.
-- Adds a stable synthetic DirectInput 8 game-controller instance during game-controller enumeration.
+- Replaces the native DualSense entry with the synthetic DirectInput 8 instance in the same enumeration position when Windows exposes a named DualSense and the HID collection is present. This preserves an existing saved numeric device index and avoids presenting two separate DualSense entries. If Windows does not expose a native DualSense entry, the synthetic device is appended.
 - Creates an in-process `IDirectInputDevice8A` implementation for that instance.
 - Reads HID input reports on a dedicated overlapped-I/O thread and parses the Windows HID report descriptor.
 - Maps left/right sticks, analog triggers, D-pad hat, face buttons, shoulder buttons, Create, Options, stick clicks, PS, touchpad and mute into `DIJOYSTATE`.
 - Preserves the proxy's observed `AllowWindowsKey` handling.
 
-The implementation has not yet been exercised in the user's TH075 installation. The exact device selector behavior and the game's button/axis configuration still need verification. The preview does not provide force feedback or buffered DirectInput event data.
+The implementation still needs runtime verification of the decoded button masks and in-game bindings. TH075 defaults to keyboard (`device=-1`); the controller must be selected and mapped in `config_e.exe` before the game reads joystick state. The preview does not provide force feedback or buffered DirectInput event data.
 
 The published v0.2.0-preview DLL SHA-256 is `7B81B994861E3371E38B5E3F017A6070E231AD534486E6C06C671EEC86CEEC71`. Download it from the [GitHub release](https://github.com/r-uthel/touhou-spinoffs-controller/releases/tag/v0.2.0-preview).
 
@@ -70,6 +70,9 @@ EnableDualSenseHID=1
 Remove the line or set it to `0` to bypass the synthetic HID device and use the original DirectInput forwarding path.
 
 
-## v0.2.3 crash investigation
+## Runtime findings and fixes
 
-The previous runtime log demonstrates successful INI loading, native enumeration, DualSense HID discovery/open, synthetic device creation, and HID report decoding, followed by an access violation immediately after `CreateDevice`. The v0.2.3 preview logs the first DirectInput methods invoked by TH075 after creating the synthetic device and identifies the faulting module/RVA. Logging is limited to initialization and first-call contract details, not per-frame input state.
+- The v0.2.3 crash was caused by calling `IsEqualGUID` on `DIPROP_RANGE`. DirectInput property identifiers are encoded pseudo-GUID pointer values; `IsEqualGUID` dereferenced the encoded address `0x4`. The implementation now compares the property identifier address directly, and the user's next log confirmed all six `DIPROP_RANGE` calls completed.
+- TH075 enumerates every game-controller entry in order and stores joystick states by numeric device index. Before v0.2.5, the native DualSense was passed through and the synthetic DualSense was appended as an additional device. The new build substitutes the synthetic device at the native DualSense's original position.
+- TH075's default configuration sets `device=-1`, so the game reads keyboard state rather than joystick state until the controller is selected in `config_e.exe` and saved in `config.ini`.
+- Button state transition logs are event-only: the HID-decoded mask and the mask returned by `GetDeviceState` are logged only when they change; there is no per-frame telemetry.
